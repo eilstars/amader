@@ -12,6 +12,9 @@ import { dayName, fastingToday, greeting, hourText, sameDay } from '../words';
 import { todaysPlate } from './Home';
 import { PILOT } from '../pilot';
 import { PathCard } from './Path';
+import { familyStep, stepDays, weekReport } from '../week';
+import { dayKey } from '../starch';
+import { DayDots } from '../design';
 
 /** Days of sharing before comments, then the family quest, show up in the simple view. */
 export const UNLOCK = { comments: 4, quest: 7 };
@@ -114,7 +117,7 @@ export default function ParentHome({ onAdd, onMe, onMeal, onPerson, onQuest, onM
       </T>
       {PILOT ? (
         <View style={{ marginTop: 8 }}>
-          <PathCard onPress={onQuest} />
+          <StepCard />
         </View>
       ) : questOpen && store.quest ? (
         <Pressable onPress={onQuest} accessibilityRole="button" accessibilityLabel={`${store.quest.quest.name}. Open the quest`}>
@@ -209,6 +212,34 @@ export default function ParentHome({ onAdd, onMe, onMeal, onPerson, onQuest, onM
           </>
         )}
       </View>
+    </View>
+  );
+}
+
+/** The family's one step this week, for the parent: big words and one tap on days they did it. */
+function StepCard() {
+  const store = useStore();
+  const step = familyStep(store.family);
+  const me = store.me;
+  if (!step || !me) return null;
+  const days = weekReport(store.meals, me.id).days;
+  const done = stepDays(step, store.meals, store.ticks, me.id, days);
+  const today = store.ticks.some((t) => t.memberId === me.id && t.kind === step.id && t.day === dayKey(new Date()));
+  return (
+    <View style={[card, { backgroundColor: K.white, gap: 10 }]}>
+      <T w="bold" size={S.small} color={C.leaf}>
+        Our family's step this week
+      </T>
+      <T w="bold" size={24} style={{ lineHeight: 30 }}>
+        {step.title}
+      </T>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <DayDots values={done} size={22} gap={10} />
+        <T w="bold" size={S.body} color={C.deep}>
+          {done.filter(Boolean).length} of 7
+        </T>
+      </View>
+      <BigButton label={today ? 'Done today' : step.tick} icon="check" kind={today ? 'mint' : 'primary'} height={56} size={S.body} onPress={() => store.tickStep(!today)} />
     </View>
   );
 }

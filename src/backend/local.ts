@@ -167,7 +167,7 @@ export const localBackend: Backend & { seedDemo(): Promise<Session>; clear(): Pr
         sample: true,
       };
     }
-    return { dish: 'Dal, rice and sabzi', starch: 'Rice', starchAmount: 2, parts: { grain: 40, veg: 35, protein: 15, other: 10 }, amount: 2, protein: 1, veg: 1, dishes: [{ name: 'Rice', kind: 'base', amount: 2 }, { name: 'Dal', kind: 'main', amount: 1 }, { name: 'Sabzi', kind: 'side', amount: 1 }], sample: true };
+    return { dish: 'Chicken curry with rice', starch: 'Rice', starchAmount: 2.5, parts: { grain: 58, veg: 12, protein: 25, other: 5 }, amount: 2.5, protein: 1, veg: 0.5, dishes: [{ name: 'Rice', kind: 'base', amount: 2.5 }, { name: 'Chicken curry', kind: 'main', amount: 1 }, { name: 'Cucumber and tomato', kind: 'side', amount: 0.5 }], sample: true };
   },
 
   async setHeart(mealId, memberId, on) {
@@ -244,10 +244,10 @@ export const localBackend: Backend & { seedDemo(): Promise<Session>; clear(): Pr
   async seedDemo() {
     await this.clear();
     const ammi: Member = { id: newId(), name: 'Ammi', role: 'parent', tint: 0, joined: true };
-    const nadia: Member = { id: newId(), name: 'Nadia', role: 'child', tint: 1, joined: true };
+    const nadia: Member = { id: newId(), name: 'Rumi', role: 'child', tint: 1, joined: true };
     const tanvir: Member = { id: newId(), name: 'Tanvir', role: 'child', tint: 2, joined: true };
     const abbu: Member = { id: newId(), name: 'Abbu', role: 'parent', tint: 3, joined: true };
-    const family: Family = { code: 'SAMPLE24', members: [ammi, abbu, nadia, tanvir], goalFood: 'Rice', goalHandfuls: 2, quest: 'walk', costumes: ['garland'] };
+    const family: Family = { code: 'SAMPLE24', members: [ammi, abbu, nadia, tanvir], goalFood: 'Rice', goalHandfuls: 2, quest: 'step:veg-first', costumes: ['garland'] };
     const meals: Meal[] = [];
     const now = new Date();
     const at = (back: number, hour: number, minute: number) =>
@@ -272,7 +272,7 @@ export const localBackend: Backend & { seedDemo(): Promise<Session>; clear(): Pr
       // Ammi: dinner almost every day, the streak runs back 12 days.
       if (back <= 12 || back % 3 !== 0) {
         const m = meal(ammi, back, 20, 'dinner', back, { hearts: back % 2 === 0 ? [nadia.id, tanvir.id] : [nadia.id] });
-        if (back === 2) Object.assign(m, { withIds: [abbu.id, nadia.id], note: 'Nadia came home for dinner!' });
+        if (back === 2) Object.assign(m, { withIds: [abbu.id, nadia.id], note: 'Rumi came home for dinner!' });
         if (back === 1) {
           // Dinner at home together: Ammi shares one plate, Abbu says "I ate this too" with his own portion.
           Object.assign(m, { withIds: [abbu.id, nadia.id], note: 'Dinner at home, all of us' });
@@ -281,6 +281,8 @@ export const localBackend: Backend & { seedDemo(): Promise<Session>; clear(): Pr
         if (back === 0 && now.getHours() < 20) continue;
         meals.push(m);
       }
+      // Ammi skips lunch now and then: the Sunday report should show it.
+      if (back > 0 && back % 7 !== 6 && back % 7 !== 3) meals.push(meal(ammi, back, 13, 'lunch', back + 5, { hearts: [nadia.id] }));
       if (back % 2 === 0 && back > 0) meals.push(meal(abbu, back, 13, 'lunch', back + 1, { hearts: [ammi.id] }));
       if (back !== 3 && back !== 9 && back > 0) meals.push(meal(nadia, back, 12, 'lunch', back + 4, { hearts: [ammi.id] }));
       if (back % 3 !== 0 && back > 0) meals.push(meal(tanvir, back, 19, 'dinner', back + 2, { hearts: back % 4 === 0 ? [ammi.id] : [] }));
@@ -330,6 +332,11 @@ export const localBackend: Backend & { seedDemo(): Promise<Session>; clear(): Pr
         m.handfuls = 1;
       }
       if (m.memberId === ammi.id && back <= 3 && back % 2 === 0) m.vegFirst = true;
+      // Ammi "eats healthy", but most of her plates are mostly rice: what the Sunday report is for.
+      if (m.memberId === ammi.id && m.slot !== 'breakfast' && !m.vegFirst && back % 4 !== 2) {
+        m.parts = { grain: 60, veg: 8, protein: 27, other: 5 };
+        m.veg = 0;
+      }
     }
     family.path = { [ammi.id]: { level: 1, step: 2.5, since: sinceKey } };
     await write(FAMILY, family);
@@ -343,6 +350,7 @@ export const localBackend: Backend & { seedDemo(): Promise<Session>; clear(): Pr
       if (back > 0 && d.getDay() === 0) break;
       const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
       ticks.push({ memberId: ammi.id, day, kind: 'walk' });
+      if (back === 1) ticks.push({ memberId: ammi.id, day, kind: 'veg-first' });
       if (back % 2 === 0) ticks.push({ memberId: abbu.id, day, kind: 'walk' });
       if (back === 1) ticks.push({ memberId: tanvir.id, day, kind: 'walk' });
       if (d.getDay() === 1) break;
