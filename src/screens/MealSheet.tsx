@@ -6,9 +6,10 @@ import React, { useState } from 'react';
 import { Beat } from '../motion';
 import { Pressable, ScrollView, TextInput, View } from 'react-native';
 import { isBalanced } from '../game';
-import { BigButton, Chip, Face, FoodDot, FoodPlate, Icon, IconName, K, S, card } from '../design';
+import { BigButton, Chip, Face, FoodDot, FoodPlate, Icon, IconName, K, Mado, S, card } from '../design';
 import { DishList, dotFor } from './Dishes';
 import { PlateItem, amountText, grainOf, itemsFromLine, portionsOf } from '../dishes';
+import { plateLine } from '../week';
 import { useStore } from '../store';
 import { C, F } from '../theme';
 import { T } from '../ui';
@@ -160,6 +161,14 @@ export default function MealSheet({ mealId, onPerson, canComment = true }: { mea
             </View>
           </View>
         </View>
+        {!fasting && who ? (
+          <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center', backgroundColor: C.mint, borderRadius: 16, padding: 12 }}>
+            <Mado width={44} mood="happy" />
+            <T w="medium" size={S.body} color={C.deep} style={{ flex: 1, lineHeight: 22 }}>
+              {plateLine(meal, own ? 'You' : who.name)}
+            </T>
+          </View>
+        ) : null}
 
         {withNames.length ? (
           <T w="medium" size={S.small} color={C.deep}>

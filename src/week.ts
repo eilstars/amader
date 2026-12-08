@@ -145,3 +145,48 @@ export function reportText(name: string, r: WeekReport, step?: Step): string {
   if (step) lines.push(`This week we're trying: ${step.title.toLowerCase()}.`);
   return lines.join('\n');
 }
+
+const SLOT_WORD: Partial<Record<Meal['slot'], string>> = { breakfast: 'breakfast', lunch: 'lunch', dinner: 'dinner', snack: 'a snack', suhoor: 'suhoor', iftar: 'iftar' };
+
+/**
+ * Mado's one line on a plate, for the family the moment it is shared: what it was, and how the plate splits.
+ * Plain words about the plate, never about the person.
+ */
+export function plateLine(m: Meal, name: string): string {
+  const slot = SLOT_WORD[m.slot] ?? 'a meal';
+  const what = m.dish ? `: ${m.dish.charAt(0).toLowerCase()}${m.dish.slice(1)}` : '';
+  const grain = (m.grain ?? 'rice').toLowerCase();
+  let split = '';
+  if (m.parts) {
+    const s = m.parts.grain >= 50 ? `mostly ${grain}` : m.parts.grain >= 25 ? `some ${grain}` : `a little ${grain}`;
+    const v = m.parts.veg >= 40 ? 'lots of vegetables' : m.parts.veg >= 15 ? 'some vegetables' : 'almost no vegetables';
+    split = ` ${s.charAt(0).toUpperCase()}${s.slice(1)}, ${v}.`;
+  } else if (m.handfuls !== null && m.handfuls !== undefined) {
+    split = m.handfuls ? ` About ${m.handfuls} handful${m.handfuls === 1 ? '' : 's'} of ${grain}.` : ` No ${grain}.`;
+  }
+  return `${name} had ${slot}${what}.${split}`;
+}
+
+/** Today's main meals for one person, for the "today at a glance" line. */
+export function todayMeals(meals: Meal[], memberId: string, now = new Date()) {
+  const k = dayKey(now);
+  const mine = meals.filter((m) => m.memberId === memberId && dayKey(new Date(m.date)) === k && m.slot !== 'fasting');
+  const has = (s: Meal['slot']) => mine.some((m) => m.slot === s);
+  const latest = [...mine].sort((a, b) => b.date.localeCompare(a.date))[0] ?? null;
+  const plates = mine.filter((m) => m.slot !== 'snack');
+  return { breakfast: has('breakfast'), lunch: has('lunch'), dinner: has('dinner'), latest, plates: plates.length, veg: plates.filter(hasVeg).length };
+}
+
+/**
+ * The big goal: the doctor's plate (half vegetables) on 5 of 7 dinners, by the next checkup.
+ * A dinner counts when vegetables are close to half the plate.
+ */
+export const GOAL_DINNERS = 5;
+export function doctorsPlate(m: Meal): boolean {
+  if (m.parts) return m.parts.veg >= 35;
+  return (m.veg ?? 0) >= 2 || (!!m.vegFirst && (m.veg ?? 0) >= 1);
+}
+export function goalWeek(meals: Meal[], memberId: string, now = new Date()): number {
+  const days = Array.from({ length: 7 }, (_, i) => dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - i)));
+  return new Set(meals.filter((m) => m.memberId === memberId && m.slot === 'dinner' && doctorsPlate(m) && days.includes(dayKey(new Date(m.date)))).map((m) => dayKey(new Date(m.date)))).size;
+}

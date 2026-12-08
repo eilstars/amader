@@ -14,6 +14,7 @@ import { greeting, sameDay } from '../words';
 import { PILOT } from '../pilot';
 import { focusMembers } from '../starch';
 import { familyStep, stepDays, weekReport } from '../week';
+import { GoalCard, TodayCard } from './Today';
 
 /** Today's newest plate for a person, if they shared one. */
 export function todaysPlate(meals: ReturnType<typeof useStore>['meals'], id: string) {
@@ -176,7 +177,7 @@ export default function Home({ onAdd, onMeal, onPerson, onQuest, onRecap, onRepo
     >
       {PILOT ? (
         <View style={{ backgroundColor: C.mint, borderBottomLeftRadius: 28, borderBottomRightRadius: 28, paddingTop: insets.top + 14, paddingHorizontal: 16, paddingBottom: 16, gap: 10 }}>
-          <ReportCard onOpen={onReport} />
+          <TodayCard onMeal={onMeal} />
         </View>
       ) : (
         <QuestHeader onOpen={onQuest} />
@@ -207,6 +208,8 @@ export default function Home({ onAdd, onMeal, onPerson, onQuest, onRecap, onRepo
       </View>
 
       <View style={{ paddingHorizontal: 20, gap: 12, marginTop: 16 }}>
+        <ReportCard onOpen={onReport} />
+        <GoalCard onOpen={onReport} />
         {note && from ? (
           <View style={{ backgroundColor: C.pinkSoft, borderRadius: 20, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <Face member={from} size={30} ring={C.pinkSoft} />

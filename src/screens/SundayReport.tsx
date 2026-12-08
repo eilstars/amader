@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { useStore } from '../store';
 import { C } from '../theme';
 import { T } from '../ui';
@@ -42,7 +42,11 @@ function Row({ label, value, dots, last }: { label: string; value: string; dots:
 export default function SundayReport({ onBack }: { onBack: () => void }) {
   const store = useStore();
   const { family, meals, ticks } = store;
-  const people = family ? focusMembers(family.members) : [];
+  // Everyone plays: the people looked after first, then the rest of the family, me included.
+  const focus = family ? focusMembers(family.members) : [];
+  const people = family ? [...focus, ...family.members.filter((m) => m.joined && !focus.some((f) => f.id === m.id))] : [];
+  const meId = store.me?.id;
+  const nameOf = (p: { id: string; name: string }) => (p.id === meId ? 'You' : p.name);
   const [who, setWho] = useState<string | null>(people[0]?.id ?? null);
   const current = familyStep(family);
   const [pick, setPick] = useState<StepId | null>(null);
@@ -54,27 +58,34 @@ export default function SundayReport({ onBack }: { onBack: () => void }) {
   const chosen = stepById(pick ?? current?.id ?? r.suggest)!;
   const done = current ? stepDays(current, meals, ticks, person.id, r.days) : null;
   const range = `${short(r.days[0])} – ${short(r.days[6])}`;
+  const board = people
+    .map((p) => {
+      const w = weekReport(meals, p.id);
+      return { id: p.id, member: p, veg: w.veg, plates: w.plates, share: w.plates ? w.veg / w.plates : 0 };
+    })
+    .filter((b) => b.plates > 0)
+    .sort((a, b) => b.share - a.share);
   const vs = (now: number, then: number) => (before.plates ? `last week ${then}` : undefined);
 
   return (
-    <Page title={`${person.name}'s week`} sub={range} onBack={onBack}>
+    <Page title={person.id === meId ? 'Your week' : `${person.name}'s week`} sub={range} onBack={onBack}>
       <View style={{ paddingHorizontal: 20, gap: 14, marginTop: 16 }}>
         {people.length > 1 ? (
-          <View style={{ flexDirection: 'row', gap: 8 }}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
             {people.map((p) => (
               <Pressable key={p.id} onPress={() => setWho(p.id)} accessibilityRole="tab" accessibilityState={{ selected: p.id === person.id }} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6, paddingHorizontal: 12, borderRadius: 20, backgroundColor: p.id === person.id ? C.deep : C.white }}>
                 <Face member={p} size={24} ring={p.id === person.id ? C.deep : C.white} />
                 <T w="bold" size={S.small} color={p.id === person.id ? C.white : C.deep}>
-                  {p.name}
+                  {nameOf(p)}
                 </T>
               </Pressable>
             ))}
-          </View>
+          </ScrollView>
         ) : null}
 
         <View style={[card, { backgroundColor: C.deep, gap: 6 }]}>
           <T w="bold" size={S.small} color={C.lightGreen}>
-            From {r.plates} plates {person.name} shared
+            {before.plates ? `From ${r.plates} plates ${person.id === meId ? 'you' : person.name} shared` : `${person.id === meId ? 'Your' : `${person.name}'s`} first week, from ${r.plates} plates`}
           </T>
           <T w="bold" size={28} color={C.white} style={{ lineHeight: 34 }}>
             {r.headline}
@@ -97,6 +108,29 @@ export default function SundayReport({ onBack }: { onBack: () => void }) {
           <Row label={`Mostly ${r.grain}`} value={`${r.starchy} of ${r.plates}`} dots={r.starchy ? r.dots.starchy : [0, 0, 0, 0, 0, 0, 0]} last={vs(r.starchy, before.starchy) && `last week ${before.starchy} of ${before.plates}`} />
           <Row label="Vegetables on the plate" value={`${r.veg} of ${r.plates}`} dots={r.dots.veg} last={vs(r.veg, before.veg) && `last week ${before.veg} of ${before.plates}`} />
           <Row label="Lunch shared" value={`${r.lunchDays} of 7 days`} dots={r.dots.lunch} last={vs(r.lunchDays, before.lunchDays) && `last week ${before.lunchDays}`} />
+        </View>
+
+        <View style={[card, { backgroundColor: C.white, gap: 8 }]}>
+          <T w="bold" size={S.small} color={C.leaf}>
+            Family board · vegetables this week
+          </T>
+          {board.map((b, i) => (
+            <View key={b.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <T w="bold" size={S.body} color={C.muted} style={{ width: 18 }}>
+                {i + 1}
+              </T>
+              <Face member={b.member} size={28} />
+              <T w="bold" size={S.body} style={{ flex: 1 }}>
+                {nameOf(b.member)}
+              </T>
+              <View style={{ width: 90, height: 8, borderRadius: 4, backgroundColor: C.soft, overflow: 'hidden' }}>
+                <View style={{ width: `${Math.round(b.share * 100)}%`, height: 8, backgroundColor: C.leaf }} />
+              </View>
+              <T w="medium" size={S.small} color={C.deep} style={{ width: 54, textAlign: 'right' }}>
+                {b.veg} of {b.plates}
+              </T>
+            </View>
+          ))}
         </View>
 
         {current && done ? (
@@ -160,7 +194,7 @@ export default function SundayReport({ onBack }: { onBack: () => void }) {
         <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center', marginTop: 6 }}>
           <Mado width={40} mood="happy" />
           <T size={S.small} color={C.muted} style={{ flex: 1 }}>
-            Read from the photos {person.name} shared, so it can be off. Patterns, not medical advice. Worth bringing to the next checkup.
+            Read from the photos {person.id === meId ? 'you' : person.name} shared, so it can be off. Patterns, not medical advice. Worth bringing to the next checkup.
           </T>
         </View>
       </View>
