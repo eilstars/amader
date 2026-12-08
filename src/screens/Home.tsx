@@ -13,7 +13,8 @@ import { BigButton, Chip, Face, Icon, K, Mado, River, RoundTable, S, Seat, card 
 import { greeting, sameDay } from '../words';
 import { PILOT } from '../pilot';
 import { focusMembers } from '../starch';
-import { PathCard } from './Path';
+import { familyStep, stepDays, weekReport } from '../week';
+import { GoalCard, TodayCard } from './Today';
 
 /** Today's newest plate for a person, if they shared one. */
 export function todaysPlate(meals: ReturnType<typeof useStore>['meals'], id: string) {
@@ -80,7 +81,45 @@ export function QuestHeader({ onOpen, big }: { onOpen: () => void; big?: boolean
  * Home for the person looking after the family: the table seen from above. Each seat is a person;
  * an empty plate means they haven't shared yet. Tap a plate to open it, tap an empty seat to nudge.
  */
-export default function Home({ onAdd, onMeal, onPerson, onQuest, onRecap }: { onAdd: () => void; onMeal: (id: string) => void; onPerson: (id: string) => void; onQuest: () => void; onRecap: () => void }) {
+/** The Sunday report, folded into one card on the home screen: the week's headline and the family's step. */
+export function ReportCard({ onOpen }: { onOpen: () => void }) {
+  const store = useStore();
+  const person = store.family ? focusMembers(store.family.members)[0] : undefined;
+  if (!person || person.id === store.me?.id) return null;
+  const r = weekReport(store.meals, person.id);
+  const step = familyStep(store.family);
+  const done = step ? stepDays(step, store.meals, store.ticks, person.id, r.days).filter(Boolean).length : 0;
+  const sunday = new Date().getDay() === 0;
+  return (
+    <Pressable onPress={onOpen} accessibilityRole="button" style={[card, { backgroundColor: K.white, gap: 6 }]}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <T w="bold" size={S.small} color={C.leaf}>
+          {sunday ? `${person.name}'s Sunday report` : `${person.name}'s week so far`}
+        </T>
+        <Icon name="next" size={18} color={C.muted} />
+      </View>
+      <T w="bold" size={S.title} style={{ lineHeight: 27 }}>
+        {r.headline}
+      </T>
+      {r.also ? (
+        <T w="medium" size={S.small} color={C.muted}>
+          {r.also}
+        </T>
+      ) : null}
+      {step ? (
+        <T w="medium" size={S.small} color={C.deep}>
+          This week: {step.title.toLowerCase()} · {done} of 7 days
+        </T>
+      ) : (
+        <T w="medium" size={S.small} color={C.deep}>
+          Pick one step for the family to try
+        </T>
+      )}
+    </Pressable>
+  );
+}
+
+export default function Home({ onAdd, onMeal, onPerson, onQuest, onRecap, onReport }: { onAdd: () => void; onMeal: (id: string) => void; onPerson: (id: string) => void; onQuest: () => void; onRecap: () => void; onReport: () => void }) {
   const store = useStore();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -138,9 +177,7 @@ export default function Home({ onAdd, onMeal, onPerson, onQuest, onRecap }: { on
     >
       {PILOT ? (
         <View style={{ backgroundColor: C.mint, borderBottomLeftRadius: 28, borderBottomRightRadius: 28, paddingTop: insets.top + 14, paddingHorizontal: 16, paddingBottom: 16, gap: 10 }}>
-          {(family ? focusMembers(family.members) : []).slice(0, 2).map((m, i) => (
-            <PathCard key={m.id} memberId={m.id} onPress={onQuest} showGrains={i === 0} />
-          ))}
+          <TodayCard onMeal={onMeal} />
         </View>
       ) : (
         <QuestHeader onOpen={onQuest} />
@@ -171,6 +208,8 @@ export default function Home({ onAdd, onMeal, onPerson, onQuest, onRecap }: { on
       </View>
 
       <View style={{ paddingHorizontal: 20, gap: 12, marginTop: 16 }}>
+        <ReportCard onOpen={onReport} />
+        <GoalCard onOpen={onReport} />
         {note && from ? (
           <View style={{ backgroundColor: C.pinkSoft, borderRadius: 20, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <Face member={from} size={30} ring={C.pinkSoft} />

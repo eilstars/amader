@@ -194,6 +194,7 @@ export default function StarchLog({ onClose, onPath }: { onClose: () => void; on
               </T>
               <RoundIcon name="close" onPress={() => { setPhoto(null); setGuess(null); }} label={t('noPhoto')} bg={C.soft} />
             </View>
+            {guess?.parts && !looking ? <PlateSplit parts={guess.parts} /> : null}
           </View>
         ) : null}
         {/* The first photo asks before anything leaves the phone for the AI. Until then, and after a no, nothing is sent. */}
@@ -433,6 +434,38 @@ export function WeekDots({ week, size = 32 }: { week: ('yes' | 'no' | 'freeze' |
           }}
         />
       ))}
+    </View>
+  );
+}
+
+/** How Mado read the plate, as the plate doctors teach: starch, vegetables, protein. Shares, not grams. */
+function PlateSplit({ parts }: { parts: NonNullable<Guess['parts']> }) {
+  const rows = [
+    { label: 'Rice, roti or bread', value: parts.grain, color: '#E9DFC4' },
+    { label: 'Vegetables', value: parts.veg, color: C.leaf },
+    { label: 'Protein', value: parts.protein, color: '#C98B5B' },
+  ];
+  const total = Math.max(1, rows.reduce((a, r) => a + r.value, 0) + (parts.other ?? 0));
+  return (
+    <View style={{ paddingHorizontal: 12, paddingBottom: 14, gap: 8 }}>
+      <View style={{ flexDirection: 'row', height: 14, borderRadius: 7, overflow: 'hidden', backgroundColor: C.soft }}>
+        {rows.map((r) => (
+          <View key={r.label} style={{ flex: r.value / total, backgroundColor: r.color }} />
+        ))}
+      </View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
+        {rows.map((r) => (
+          <View key={r.label} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: r.color }} />
+            <T w="medium" size={S.small} color={C.deep}>
+              {r.label} {Math.round((r.value / total) * 100)}%
+            </T>
+          </View>
+        ))}
+      </View>
+      <T size={12} color={C.muted}>
+        {parts.grain >= 50 ? 'Rice or roti is more than half of this plate.' : 'The doctor\'s plate is half vegetables, a quarter each of the rest.'}
+      </T>
     </View>
   );
 }

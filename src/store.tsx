@@ -7,6 +7,7 @@ import { Translate, translator } from './i18n';
 import { COSTUME_COST, PathState, clampAmount, familyGrains } from './starch';
 import { setFamilyDishes } from './foods';
 import { QuestProgress, dayKey, questById, questProgress, weekKey } from './quests';
+import { StepId, familyStep, stepQuest } from './week';
 import { MedSlot, pushAddress, syncReminders } from './reminders';
 import { refreshWidgets } from './widgets';
 import { widgetData } from './widget-data';
@@ -243,6 +244,10 @@ interface Store {
   /** Pick this week's quest for the whole family. */
   setQuest(id: string): void;
   tickQuest(on: boolean): void;
+  /** Pick next week's one step for the whole family (from the Sunday report). */
+  setStep(id: StepId): void;
+  /** I did the family's step today (or take it back). */
+  tickStep(on: boolean): void;
   /** The quest is done: Mado gets the costume and this phone stops celebrating. */
   claimCostume(): void;
   /** Showing the simple, one-screen view. */
@@ -771,6 +776,19 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         if (!session || !family || !questById(id)) return;
         setFamily({ ...family, quest: id });
         backendFor(session).setQuest(session.code, id).catch(() => pull(session));
+      },
+      setStep(id) {
+        if (!session || !family) return;
+        const quest = stepQuest(id);
+        setFamily({ ...family, quest });
+        backendFor(session).setQuest(session.code, quest).catch(() => pull(session));
+      },
+      tickStep(on) {
+        const step = familyStep(family);
+        if (!session || !step) return;
+        const tick: Tick = { memberId: session.meId, day: todayKey, kind: step.id };
+        setTicks((list) => [...list.filter((t) => !(t.memberId === tick.memberId && t.day === tick.day && t.kind === tick.kind)), ...(on ? [tick] : [])]);
+        backendFor(session).setTick(session.code, tick, on).catch(() => pull(session));
       },
       tickQuest(on) {
         if (!session || !quest || quest.quest.how !== 'tick') return;

@@ -29,7 +29,7 @@ export default function Welcome({ onSetup, onJoin, onTeach }: { onSetup: () => v
         </T>
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 10, marginTop: 18 }}>
           <Face member={{ name: 'Ammi', tint: 0 }} size={40} ring={C.mint} />
-          <Face member={{ name: 'Nadia', tint: 1 }} size={40} ring={C.mint} />
+          <Face member={{ name: 'Rumi', tint: 1 }} size={40} ring={C.mint} />
           <Mado mood="happy" width={74} />
           <Face member={{ name: 'Abbu', tint: 2 }} size={40} ring={C.mint} />
           <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: C.white, alignItems: 'center', justifyContent: 'center' }}>
@@ -43,7 +43,7 @@ export default function Welcome({ onSetup, onJoin, onTeach }: { onSetup: () => v
           Did you eat?
         </T>
         <T size={S.body} color={C.muted}>
-          Share your plate, see theirs, and eat the same food in the right amounts, together.
+          One photo of each plate. Every Sunday, see how your family really ate, and pick one step to take together.
         </T>
       </FadeUp>
 
