@@ -19,10 +19,11 @@ import QuestRiver, { Celebration } from './QuestRiver';
 import Us, { PastWeeks, Person, WeekRecap } from './Us';
 import StarchLog from './StarchLog';
 import Path from './Path';
+import Paywall from './Paywall';
 import SundayReport from './SundayReport';
 import { PILOT } from '../pilot';
 
-type Over = 'report' | 'add' | 'path' | 'me' | 'checkup' | 'teach' | 'widget' | 'cards' | 'quest' | 'past' | { person: string } | { week: number } | null;
+type Over = 'report' | 'plan' | 'add' | 'path' | 'me' | 'checkup' | 'teach' | 'widget' | 'cards' | 'quest' | 'past' | { person: string } | { week: number } | null;
 type Tab = 'table' | 'us';
 
 /**
@@ -88,7 +89,7 @@ export default function Main({ openCamera }: { openCamera: boolean }) {
         {simple ? (
           <ParentHome onAdd={() => setOver('add')} onMe={() => setOver('me')} onMeal={setMealId} onPerson={person} onQuest={() => setOver('quest')} onReport={() => setOver('report')} />
         ) : tab === 'table' ? (
-          <Home onAdd={() => setOver('add')} onMeal={setMealId} onPerson={person} onQuest={() => setOver('quest')} onRecap={() => setOver({ week: new Date().getDay() === 1 ? 1 : 0 })} onReport={() => setOver('report')} />
+          <Home onAdd={() => setOver('add')} onMeal={setMealId} onPerson={person} onQuest={() => setOver('quest')} onRecap={() => setOver({ week: new Date().getDay() === 1 ? 1 : 0 })} onReport={() => setOver('report')} onPlan={() => setOver('plan')} />
         ) : (
           <Us onMe={() => setOver('me')} onPerson={person} onPast={() => setOver('past')} onRecap={() => setOver(PILOT ? 'report' : { week: 0 })} onMeal={setMealId} onPath={() => setOver('path')} />
         )}
@@ -168,8 +169,9 @@ export default function Main({ openCamera }: { openCamera: boolean }) {
           <View style={{ flex: 1, width: '100%', maxWidth: 480 }}>
             {over === 'add' ? <StarchLog onClose={close} onPath={() => setOver('path')} /> : null}
             {over === 'report' ? <SundayReport onBack={close} /> : null}
+            {over === 'plan' ? <Paywall onDone={close} /> : null}
             {over === 'path' || (PILOT && over === 'quest') ? <Path onBack={close} /> : null}
-            {over === 'me' ? <Me onClose={close} onCheckup={() => setOver('checkup')} onTeach={() => setOver('teach')} onPerson={person} onWidget={() => setOver('widget')} /> : null}
+            {over === 'me' ? <Me onClose={close} onCheckup={() => setOver('checkup')} onTeach={() => setOver('teach')} onPerson={person} onWidget={() => setOver('widget')} onPlan={() => setOver('plan')} /> : null}
             {over === 'widget' ? (
               <View style={{ flex: 1 }}>
                 <PageHead title="Home screen widget" onBack={() => setOver('me')} />

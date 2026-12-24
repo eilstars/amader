@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Image, Pressable, RefreshControl, ScrollView, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { resting, useStore } from '../store';
+import { reportLocked, trialEnding } from '../plan';
 import { C } from '../theme';
 import { Meal, Member } from '../types';
 import { T } from '../ui';
@@ -269,6 +270,7 @@ function WeekCard({ person, onOpen }: { person: Member; onOpen: () => void }) {
   const offer = suggestedStep(store.family);
   const done = step ? stepDays(step, store.meals, store.ticks, person.id, r.days) : null;
   const sunday = new Date().getDay() === 0;
+  const locked = reportLocked(store.access, store.me?.role);
   return (
     <Pressable onPress={onOpen} accessibilityRole="button" style={{ backgroundColor: C.deep, borderRadius: 28, padding: 20, gap: 10 }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -278,9 +280,15 @@ function WeekCard({ person, onOpen }: { person: Member; onOpen: () => void }) {
         <Icon name="next" size={20} color={C.lightGreen} />
       </View>
       <T w="bold" size={24} color={C.white} style={{ lineHeight: 30 }}>
-        {r.headline}
+        {locked ? `${person.name}'s week is ready to read` : r.headline}
       </T>
-      {offer ? (
+      {locked ? (
+        <View style={{ alignSelf: 'flex-start', backgroundColor: C.white, borderRadius: 18, paddingHorizontal: 16, paddingVertical: 8 }}>
+          <T w="bold" size={S.body} color={C.deep}>
+            Start the family plan
+          </T>
+        </View>
+      ) : offer ? (
         <T w="medium" size={S.body} color={C.lightGreen}>
           Waiting for {person.name} to say yes: {offer.title.toLowerCase()}
         </T>
@@ -306,7 +314,7 @@ function WeekCard({ person, onOpen }: { person: Member; onOpen: () => void }) {
  * Home for the person looking after the family. It leads with the person they worry about: today's meals,
  * the newest plate and a heart to send, then the week. The rest of the family sits in a strip below.
  */
-export default function Home({ onAdd, onMeal, onPerson, onQuest, onRecap, onReport }: { onAdd: () => void; onMeal: (id: string) => void; onPerson: (id: string) => void; onQuest: () => void; onRecap: () => void; onReport: () => void }) {
+export default function Home({ onAdd, onMeal, onPerson, onQuest, onRecap, onReport, onPlan }: { onAdd: () => void; onMeal: (id: string) => void; onPerson: (id: string) => void; onQuest: () => void; onRecap: () => void; onReport: () => void; onPlan: () => void }) {
   const store = useStore();
   const insets = useSafeAreaInsets();
   const [refreshing, setRefreshing] = useState(false);
@@ -367,6 +375,19 @@ export default function Home({ onAdd, onMeal, onPerson, onQuest, onRecap, onRepo
           </View>
         ) : null}
         {parent ? <WeekCard person={parent} onOpen={onReport} /> : null}
+        {trialEnding(store.access, me.role) && store.access.state === 'trial' ? (
+          <Pressable onPress={onPlan} accessibilityRole="button" style={{ backgroundColor: C.white, borderRadius: 22, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1.5, borderColor: C.lightGreen }}>
+            <View style={{ flex: 1 }}>
+              <T w="bold" size={S.body}>
+                {store.access.daysLeft} {store.access.daysLeft === 1 ? 'day' : 'days'} left in the free trial
+              </T>
+              <T size={S.small} color={C.muted}>
+                Plates stay free. The plan keeps {parent ? `${parent.name}'s` : 'the'} Sunday report coming.
+              </T>
+            </View>
+            <Icon name="next" size={20} color={C.leaf} />
+          </Pressable>
+        ) : null}
 
         <T w="bold" size={S.small} color={C.muted} style={{ letterSpacing: 0.5, marginTop: 4 }}>
           THE FAMILY TODAY

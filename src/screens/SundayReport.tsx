@@ -7,6 +7,8 @@ import { BigButton, DayDots, Face, Icon, K, Mado, Page, S, card } from '../desig
 import { focusMembers } from '../starch';
 import { LEVER_WORD, THIN_WEEK, StepId, familyStep, reportText, stepById, stepDays, suggestedStep, weekReport } from '../week';
 import { sendOnWhatsApp } from '../nudge';
+import { reportLocked } from '../plan';
+import Paywall from './Paywall';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GROUP, MadoSays, PlatePie } from '../plate';
 import { familyStreak } from '../game';
@@ -196,6 +198,8 @@ export default function SundayReport({ onBack }: { onBack: () => void }) {
   const options: StepId[] = [...new Set<StepId>([...r.options, ...(waiting ? [waiting.id] : []), ...(current ? [current.id] : [])])];
   const vs = (now: number, then: number) => (before.plates ? `last week ${then}` : undefined);
 
+  // After the free trial, the report waits for the family plan. Never for the parent: it's their own week.
+  if (reportLocked(store.access, store.me?.role)) return <Paywall onDone={onBack} />;
   const weekPlates = meals.filter((m) => m.memberId === person.id && new Date(m.date) >= r.days[0]).sort((x, y) => (x.date < y.date ? -1 : 1));
   if (!told && r.plates > 0) {
     const joined = family.members.filter((m) => m.joined).map((m) => m.id);

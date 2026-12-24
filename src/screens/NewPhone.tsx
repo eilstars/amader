@@ -15,7 +15,7 @@ const STEPS = [
  * For someone who had Amader on another phone. Joining again with the family code would give them a second
  * seat and split their meals in two, so the way back is a one-time link from anyone at the table.
  */
-export default function NewPhone({ onBack, onJoin }: { onBack: () => void; onJoin: () => void }) {
+export default function NewPhone({ onBack, onJoin, onEmail }: { onBack: () => void; onJoin: () => void; onEmail: () => void }) {
   const insets = useSafeAreaInsets();
   return (
     <ScrollView style={{ flex: 1, backgroundColor: C.rice }} contentContainerStyle={{ padding: 22, paddingTop: insets.top + 12, paddingBottom: insets.bottom + 24, gap: 18 }}>
@@ -26,6 +26,10 @@ export default function NewPhone({ onBack, onJoin }: { onBack: () => void; onJoi
         </T>
         <Mado mood="happy" width={80} />
       </View>
+      <BigButton label="I saved my email: sign in" icon="next" onPress={onEmail} />
+      <T w="bold" size={S.small} color={C.muted}>
+        DIDN'T SAVE AN EMAIL?
+      </T>
       <View style={[card, { backgroundColor: C.white, gap: 16 }]}>
         {STEPS.map(([title, sub], i) => (
           <View key={title} style={{ flexDirection: 'row', gap: 14, alignItems: 'flex-start' }}>

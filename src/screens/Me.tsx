@@ -11,12 +11,13 @@ import { Face, Pill } from '../design';
 import { HomeDays } from './HomeDays';
 import { PILOT } from '../pilot';
 import { LANGS } from '../i18n';
+import { SaveSeatCard } from './SaveSeat';
 import { IDLE_MONTHS, PolicyLinks } from '../legal';
 import { FAST_KINDS, dayName, roleName, spacedCode } from '../words';
 
 const WEEK = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-export default function Me({ onClose, onCheckup, onTeach, onPerson, onWidget }: { onClose: () => void; onCheckup: () => void; onTeach: () => void; onPerson: (id: string) => void; onWidget: () => void }) {
+export default function Me({ onClose, onCheckup, onTeach, onPerson, onWidget, onPlan }: { onClose: () => void; onCheckup: () => void; onTeach: () => void; onPerson: (id: string) => void; onWidget: () => void; onPlan: () => void }) {
   const store = useStore();
   const insets = useSafeAreaInsets();
   const [confirming, setConfirming] = useState(false);
@@ -71,6 +72,24 @@ export default function Me({ onClose, onCheckup, onTeach, onPerson, onWidget }: 
             onChange={(on) => store.setPrefs({ simple: on })}
           />
         </View>
+
+        {me.role !== 'parent' && !store.session?.demo ? (
+          <>
+            <Eyebrow>Your seat and plan</Eyebrow>
+            <View style={{ gap: 10 }}>
+              <SaveSeatCard />
+              <Pressable onPress={onPlan} accessibilityRole="button" style={[section, { flexDirection: 'row', alignItems: 'center', gap: 10 }]}>
+                <View style={{ flex: 1 }}>
+                  <T w="semibold">Family plan</T>
+                  <T size={14} color={C.muted}>
+                    {store.access.state === 'paid' ? `Active until ${store.access.until.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}` : store.access.state === 'trial' ? `Free trial, ${store.access.daysLeft} ${store.access.daysLeft === 1 ? 'day' : 'days'} left` : 'Free trial ended. Plates stay free.'}
+                  </T>
+                </View>
+                <Ionicons name="chevron-forward" size={20} color={C.leaf} />
+              </Pressable>
+            </View>
+          </>
+        ) : null}
 
         <Eyebrow>Our family</Eyebrow>
         <View style={section}>

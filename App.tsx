@@ -11,6 +11,7 @@ import { cleanCode } from './src/words';
 import Welcome from './src/screens/Welcome';
 import Teach from './src/screens/Teach';
 import NewPhone from './src/screens/NewPhone';
+import EmailSignIn from './src/screens/EmailSignIn';
 import SetupFamily from './src/screens/SetupFamily';
 import Join from './src/screens/Join';
 import Main from './src/screens/Main';
@@ -41,7 +42,7 @@ function actionFromUrl(url: string | null): PendingAction | null {
 
 function Root() {
   const store = useStore();
-  const [step, setStep] = useState<'welcome' | 'setup' | 'join' | 'teach' | 'newphone'>('welcome');
+  const [step, setStep] = useState<'welcome' | 'setup' | 'join' | 'teach' | 'newphone' | 'signin'>('welcome');
   const [justJoined, setJustJoined] = useState(false);
   const [rejoin, setRejoin] = useState<{ token: string; state: 'waiting' | 'failed' } | null>(null);
 
@@ -170,7 +171,8 @@ function Root() {
   }
   if (step === 'setup') return <SetupFamily onBack={() => setStep('welcome')} />;
   if (step === 'teach') return <Teach onClose={() => setStep('welcome')} />;
-  if (step === 'newphone') return <NewPhone onBack={() => setStep('welcome')} onJoin={() => setStep('join')} />;
+  if (step === 'newphone') return <NewPhone onBack={() => setStep('welcome')} onJoin={() => setStep('join')} onEmail={() => setStep('signin')} />;
+  if (step === 'signin') return <EmailSignIn onBack={() => setStep('newphone')} onNoSeat={() => setStep('newphone')} />;
   return <Welcome onSetup={() => setStep('setup')} onJoin={() => setStep('join')} onTeach={() => setStep('teach')} onNewPhone={() => setStep('newphone')} />;
 }
 

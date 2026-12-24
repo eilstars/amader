@@ -1,7 +1,7 @@
 -- Privacy and data-flow checks for supabase/schema.sql, run against a throwaway local Postgres (16+).
 -- It stubs Supabase's auth and storage, loads the schema twice, then acts as different phones.
 -- Run from the repo root:  psql -q -f supabase/tests/privacy-test.sql
--- Lines marked "must fail next" should be followed by an ERROR (15 in all). Everything else should say t or the row count it names.
+-- Lines marked "must fail next" should be followed by an ERROR (16 in all). Everything else should say t or the row count it names.
 
 drop database if exists amtest;
 create database amtest;
@@ -64,6 +64,12 @@ select 'T8d break capped at two weeks', resting_until <= now() + interval '14 da
 set test.uid = '11111111-1111-1111-1111-111111111111';
 select public.set_resting(:'ammi'::uuid, null);
 select 'T8e someone else cannot end her break', resting_until is not null from members where id = :'ammi';
+-- Plans: phones can read the plan date but never set it; my_seats finds a sign-in's own seat only
+set test.uid = '11111111-1111-1111-1111-111111111111';
+select 'T8f a phone cannot give itself a plan (must fail next)';
+update families set paid_until = now() + interval '1 year';
+select 'T8g my_seats lists only my own seat', (public.my_seats()::json->0->>'me_id') = :'me' and json_array_length(public.my_seats()) = 1;
+select 'T8h plan date is readable by the family', (select count(*) from families where paid_until is null) = 1;
 -- outsider
 set test.uid = '99999999-9999-9999-9999-999999999999';
 select 'T9 outsider sees nothing', (select count(*) from meals), (select count(*) from members), (select count(*) from families), (select count(*) from hearts), (select count(*) from cheers), (select count(*) from storage.objects);

@@ -169,6 +169,12 @@ export interface Family {
   costumes?: string[];
   /** Each looked-after person's place on their path, by member id. See src/starch.ts. */
   path?: Record<string, { level: number; step: number | null; since: string }>;
+  /** When the table was set: the free trial counts from here. */
+  createdAt?: string | null;
+  /** The plan is paid until this date. Only the store webhook sets it. See src/plan.ts. */
+  paidUntil?: string | null;
+  /** The family's random folder id, also the name the store knows the family by. Never the join code. */
+  folder?: string | null;
 }
 
 /** A real-life quest tick a photo can't show, like "we walked after dinner". */
@@ -235,6 +241,16 @@ export interface Backend {
   addPerson(code: string, name: string, role?: Role): Promise<Member>;
   /** Saves this phone's push address so the family can tell it when someone eats or comments. */
   savePushToken(code: string, meId: string, token: string | null): Promise<void>;
+  /** The email this sign-in is saved under, or null while it is a phone-only sign-in. */
+  accountEmail(): Promise<string | null>;
+  /** Saves an email to this sign-in: sends a 6-digit code there. */
+  saveEmail(email: string): Promise<void>;
+  /** Confirms the code from saveEmail. */
+  confirmEmail(email: string, code: string): Promise<void>;
+  /** On a new phone: sends a sign-in code to an email saved before. */
+  sendSignInCode(email: string): Promise<void>;
+  /** Signs in with that code and returns the newest table this person sits at. */
+  signInWithCode(email: string, code: string): Promise<Session | null>;
   /** Starts (an end date) or ends (null) a break for this person's own seat. */
   setResting(code: string, meId: string, until: string | null): Promise<void>;
   /** Asks the server to tell the rest of the family about a meal or a comment. Never throws. */

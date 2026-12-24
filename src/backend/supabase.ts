@@ -155,6 +155,38 @@ export function makeSupabaseBackend(url: string, anonKey: string): Backend {
       return { id: row.id, name: row.name, role: row.role, tint: row.tint, joined: row.joined };
     },
 
+    async accountEmail() {
+      const { data } = await db.auth.getUser();
+      return data.user?.email ?? null;
+    },
+
+    async saveEmail(email) {
+      await signedIn();
+      // On a phone-only sign-in this links the email to the same user, so every seat it holds stays its own.
+      const { error } = await db.auth.updateUser({ email: email.trim().toLowerCase() });
+      fail(error);
+    },
+
+    async confirmEmail(email, code) {
+      const { error } = await db.auth.verifyOtp({ email: email.trim().toLowerCase(), token: code.trim(), type: 'email_change' });
+      fail(error);
+    },
+
+    async sendSignInCode(email) {
+      // Never makes a new account: only an email someone saved before can sign in.
+      const { error } = await db.auth.signInWithOtp({ email: email.trim().toLowerCase(), options: { shouldCreateUser: false } });
+      fail(error);
+    },
+
+    async signInWithCode(email, code) {
+      const { error } = await db.auth.verifyOtp({ email: email.trim().toLowerCase(), token: code.trim(), type: 'email' });
+      fail(error);
+      const { data, error: seatError } = await db.rpc('my_seats');
+      fail(seatError);
+      const seats = (data ?? []) as { code: string; me_id: string }[];
+      return seats[0] ? { code: seats[0].code, meId: seats[0].me_id } : null;
+    },
+
     async setResting(_code, meId, until) {
       const { error } = await db.rpc('set_resting', { p_member: meId, p_until: until });
       if (error) throw new Error(error.message);
@@ -186,7 +218,7 @@ export function makeSupabaseBackend(url: string, anonKey: string): Backend {
 
     async load(code) {
       await signedIn();
-      const fam = await db.from('families').select('code, goal_food, goal_handfuls, folder, quest, costumes, path').eq('code', code).maybeSingle();
+      const fam = await db.from('families').select('code, goal_food, goal_handfuls, folder, quest, costumes, path, created_at, paid_until').eq('code', code).maybeSingle();
       fail(fam.error);
       if (!fam.data) return null;
       folders.set(code, fam.data.folder as string);
@@ -210,7 +242,7 @@ export function makeSupabaseBackend(url: string, anonKey: string): Backend {
       fail(mealRows.error);
       fail(cheerRows.error);
       const members: Member[] = ((mem.data ?? []) as MemberRow[]).map((m) => ({ id: m.id, name: m.name, role: m.role, tint: m.tint, joined: m.joined, restingUntil: m.resting_until ?? null }));
-      const family: Family = { code: fam.data.code, members, goalFood: fam.data.goal_food, goalHandfuls: fam.data.goal_handfuls, quest: (fam.data.quest as string | null) ?? null, costumes: (fam.data.costumes as string[] | null) ?? [], path: (fam.data.path as Family['path'] | null) ?? {} };
+      const family: Family = { code: fam.data.code, members, goalFood: fam.data.goal_food, goalHandfuls: fam.data.goal_handfuls, quest: (fam.data.quest as string | null) ?? null, costumes: (fam.data.costumes as string[] | null) ?? [], path: (fam.data.path as Family['path'] | null) ?? {}, createdAt: fam.data.created_at as string, paidUntil: (fam.data.paid_until as string | null) ?? null, folder: fam.data.folder as string };
       const rows = (mealRows.data ?? []) as unknown as MealRow[];
       await Promise.all([
         sign(rows.filter((m) => m.photo_url).map((m) => pathOf(m.photo_url as string))),

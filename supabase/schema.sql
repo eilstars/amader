@@ -39,6 +39,10 @@ create table if not exists public.families (
 alter table public.families add column if not exists folder uuid not null default gen_random_uuid();
 create unique index if not exists families_folder on public.families (folder);
 
+-- The family's plan. Only the store webhook (service role) writes these; phones can read them, never change them.
+alter table public.families add column if not exists paid_until timestamptz;
+alter table public.families add column if not exists plan text check (plan is null or char_length(plan) <= 80);
+
 create table if not exists public.members (
   id uuid primary key default gen_random_uuid(),
   family_code text not null references public.families (code) on delete cascade,
@@ -537,6 +541,13 @@ begin
 end;
 $$;
 
+-- After signing in with email on a new phone: which tables this sign-in sits at, newest first.
+create or replace function public.my_seats()
+returns json language sql stable security definer set search_path = public as $$
+  select coalesce(json_agg(json_build_object('code', family_code, 'me_id', id) order by created_at desc), '[]'::json)
+  from public.members where user_id = auth.uid()
+$$;
+
 -- Saves where this phone gets notifications. Only for the caller's own seat.
 create or replace function public.save_push_token(p_member uuid, p_token text)
 returns void language plpgsql security definer set search_path = public as $$
@@ -583,6 +594,8 @@ grant execute on function public.add_person(text, text, text) to authenticated;
 grant execute on function public.save_push_token(uuid, text) to authenticated;
 revoke execute on function public.set_resting(uuid, timestamptz) from public, anon;
 grant execute on function public.set_resting(uuid, timestamptz) to authenticated;
+revoke execute on function public.my_seats() from public, anon;
+grant execute on function public.my_seats() to authenticated;
 revoke execute on function public.check_code_tries() from public, anon, authenticated;
 grant execute on function public.my_family_codes() to authenticated;
 grant execute on function public.meal_family(uuid) to authenticated;

@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { Access, accessFor } from './plan';
 import { AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { cloudBackend, localBackend, webUrl } from './backend';
@@ -276,6 +277,15 @@ interface Store {
   rejoinLink(memberId: string): Promise<string>;
   /** Takes your own seat back on a new phone. Resolves false if the link is wrong or old. */
   claimRejoin(token: string): Promise<boolean>;
+  /** Free trial, paid, or ended. See src/plan.ts. */
+  access: Access;
+  /** The email this seat is saved under, once known. */
+  email: string | null;
+  saveEmail(email: string): Promise<void>;
+  confirmEmail(email: string, code: string): Promise<void>;
+  sendSignInCode(email: string): Promise<void>;
+  /** Signs in on a new phone. Resolves false when the code is right but this email sits at no table. */
+  signInWithCode(email: string, code: string): Promise<boolean>;
 }
 
 export type PendingAction = { kind: 'add' } | { kind: 'report' } | { kind: 'quick'; handfuls: number };
@@ -309,6 +319,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [pendingAction, setPendingAction] = useState<PendingAction | null>(null);
   const lastSync = useRef({ remind: '', widget: '' });
   const [news, setNews] = useState<News | null>(null);
+  const [email, setEmail] = useState<string | null>(null);
+  // Which email this sign-in is saved under, so Settings can say "Saved" instead of asking again.
+  useEffect(() => {
+    if (!session || session.demo || !cloudBackend) return;
+    cloudBackend.accountEmail().then(setEmail).catch(() => undefined);
+  }, [session]);
   /** Meals already seen on this phone, so only new ones from others become news. Null until the first load. */
   const seen = useRef<Set<string> | null>(null);
   const sessionRef = useRef<Session | null>(null);
@@ -804,6 +820,30 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         const who = family?.members.find((m) => m.id === memberId)?.name ?? '';
         return webUrl ? `${who ? `${who}, this` : 'This'} link puts Amader back on your new phone with all your meals. It works for one day.\n${webUrl}/#rejoin=${token}` : `New phone code: ${token}`;
       },
+      access: accessFor(family),
+      email,
+      async saveEmail(address) {
+        if (!session || session.demo) throw new Error('Saving an email needs the family to be online.');
+        await backendFor(session).saveEmail(address);
+      },
+      async confirmEmail(address, code) {
+        if (!session) throw new Error('No family yet.');
+        await backendFor(session).confirmEmail(address, code);
+        setEmail(address.trim().toLowerCase());
+      },
+      async sendSignInCode(address) {
+        if (!cloudBackend) throw new Error('Signing in needs the family to be online.');
+        await cloudBackend.sendSignInCode(address);
+      },
+      async signInWithCode(address, code) {
+        if (!cloudBackend) throw new Error('Signing in needs the family to be online.');
+        const s = await cloudBackend.signInWithCode(address, code);
+        if (!s) return false;
+        savePrefs({ onboarded: true });
+        await start(s);
+        setEmail(address.trim().toLowerCase());
+        return true;
+      },
       async claimRejoin(token) {
         const s = await (cloudBackend ?? localBackend).claimRejoin(token).catch(() => null);
         if (!s) return false;
@@ -824,7 +864,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         await syncReminders(planFor(next, doneToday, today, weeklyFor(next, family, session?.meId)));
       },
     };
-  }, [ready, session, family, meals, cheers, dishes, ticks, pendingCode, checkupDate, prefs, pendingAction, news, pull, start]);
+  }, [ready, session, family, meals, cheers, dishes, ticks, pendingCode, checkupDate, prefs, pendingAction, news, email, pull, start]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

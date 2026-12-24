@@ -34,7 +34,7 @@ export const localBackend: Backend & { seedDemo(): Promise<Session>; clear(): Pr
   async createFamily({ myName, parentName, goalFood, goalHandfuls, myRole }) {
     const me: Member = { id: newId(), name: myName, role: myRole ?? 'child', tint: 1, joined: true };
     const parent: Member = { id: newId(), name: parentName, role: 'parent', tint: 0, joined: false };
-    const family: Family = { code: newCode(), members: [parent, me], goalFood, goalHandfuls };
+    const family: Family = { code: newCode(), members: [parent, me], goalFood, goalHandfuls, createdAt: new Date().toISOString() };
     await write(FAMILY, family);
     await write(MEALS, []);
     await write(CHEERS, []);
@@ -58,6 +58,26 @@ export const localBackend: Backend & { seedDemo(): Promise<Session>; clear(): Pr
 
   // On this phone only there is no one else to tell.
   async savePushToken() {},
+
+  async accountEmail() {
+    return null;
+  },
+
+  async saveEmail() {
+    throw new Error('Saving an email needs the family to be online.');
+  },
+
+  async confirmEmail() {
+    throw new Error('Saving an email needs the family to be online.');
+  },
+
+  async sendSignInCode() {
+    throw new Error('Signing in needs the family to be online.');
+  },
+
+  async signInWithCode() {
+    return null;
+  },
 
   async setResting(_code, meId, until) {
     const family = await read<Family>(FAMILY);
@@ -230,7 +250,7 @@ export const localBackend: Backend & { seedDemo(): Promise<Session>; clear(): Pr
     const nadia: Member = { id: newId(), name: 'Rumi', role: 'child', tint: 1, joined: true };
     const tanvir: Member = { id: newId(), name: 'Tanvir', role: 'child', tint: 2, joined: true };
     const abbu: Member = { id: newId(), name: 'Abbu', role: 'parent', tint: 3, joined: true };
-    const family: Family = { code: 'SAMPLE24', members: [ammi, abbu, nadia, tanvir], goalFood: 'Rice', goalHandfuls: 2, quest: 'step:veg-first', costumes: ['garland'] };
+    const family: Family = { code: 'SAMPLE24', members: [ammi, abbu, nadia, tanvir], goalFood: 'Rice', goalHandfuls: 2, quest: 'step:veg-first', costumes: ['garland'], createdAt: new Date(Date.now() - 11 * 86_400_000).toISOString() };
     const meals: Meal[] = [];
     const now = new Date();
     const at = (back: number, hour: number, minute: number) =>
