@@ -5,7 +5,7 @@ import { C } from '../theme';
 import { T } from '../ui';
 import { BigButton, DayDots, Face, Icon, K, Mado, Page, S, card } from '../design';
 import { focusMembers } from '../starch';
-import { LEVER_WORD, StepId, familyStep, reportText, stepById, stepDays, suggestedStep, weekReport } from '../week';
+import { LEVER_WORD, THIN_WEEK, StepId, familyStep, reportText, stepById, stepDays, suggestedStep, weekReport } from '../week';
 import { sendOnWhatsApp } from '../nudge';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GROUP, MadoSays, PlatePie } from '../plate';
@@ -25,12 +25,22 @@ function Story({ name, you, plates, streak, r, before, step, done, onDone, onClo
   const insets = useSafeAreaInsets();
   const [i, setI] = useState(0);
   const who = you ? 'You' : name;
-  const cards: { kicker: string; big: string; line: string; body?: React.ReactNode }[] = [
+  const thin = r.plates < THIN_WEEK;
+  const all: { kicker: string; big: string; line: string; body?: React.ReactNode }[] = [
     {
       kicker: 'THIS WEEK',
       big: String(r.plates),
       line: `${r.plates === 1 ? 'plate' : 'plates'} ${who.toLowerCase() === 'you' ? 'you' : name} shared`,
-      body: streak > 1 ? <T w="bold" size={S.title} color={C.lightGreen} center>{streak} days in a row as a family</T> : null,
+      body:
+        r.plates < THIN_WEEK ? (
+          <T w="bold" size={S.title} color={C.lightGreen} center>
+            Not enough to see a pattern yet. A plate a day makes next Sunday clearer.
+          </T>
+        ) : streak > 1 ? (
+          <T w="bold" size={S.title} color={C.lightGreen} center>
+            {streak} days in a row as a family
+          </T>
+        ) : null,
     },
     {
       kicker: 'WHAT THE PLATES LOOKED LIKE',
@@ -75,6 +85,8 @@ function Story({ name, you, plates, streak, r, before, step, done, onDone, onClo
           line: 'days with lunch shared',
         },
   ];
+  // A thin week shows the count and the step, not patterns read from two photos.
+  const cards = thin ? [all[0], all[3]] : all;
   const c = cards[i];
   const next = () => (i + 1 < cards.length ? setI(i + 1) : onDone());
   return (

@@ -128,6 +128,9 @@ export interface WeekReport {
   also: string | null;
 }
 
+/** Fewer plates than this in a week and the report says so, instead of reading a pattern into two photos. */
+export const THIN_WEEK = 3;
+
 export function weekReport(meals: Meal[], memberId: string, end = new Date(), back = 0): WeekReport {
   const last = new Date(end.getFullYear(), end.getMonth(), end.getDate() - back * 7);
   const days = Array.from({ length: 7 }, (_, i) => new Date(last.getFullYear(), last.getMonth(), last.getDate() - 6 + i));
@@ -158,11 +161,12 @@ export function weekReport(meals: Meal[], memberId: string, end = new Date(), ba
 
   let headline: string;
   if (plates === 0) headline = 'No plates shared this week';
+  else if (plates < THIN_WEEK) headline = `Just ${plates} ${plates === 1 ? 'plate' : 'plates'} this week, not enough to see a pattern`;
   else if (noLunchDays >= 4) headline = `No lunch on ${noLunchDays} of ${sharedDays} days`;
   else if (starchy * 2 >= plates) headline = `${starchy} of ${plates} plates were mostly ${grain}`;
   else if (veg * 2 < plates) headline = `Vegetables on ${veg} of ${plates} plates`;
   else headline = `A good week: ${veg} of ${plates} plates had vegetables`;
-  const also = !headline.startsWith('No lunch') && noLunchDays >= 2 ? `No lunch shared on ${noLunchDays} days` : !headline.startsWith('Vegetables') && plates && veg * 2 < plates ? `Vegetables on ${veg} of ${plates} plates` : null;
+  const also = plates < THIN_WEEK ? null : !headline.startsWith('No lunch') && noLunchDays >= 2 ? `No lunch shared on ${noLunchDays} days` : !headline.startsWith('Vegetables') && plates && veg * 2 < plates ? `Vegetables on ${veg} of ${plates} plates` : null;
   return { days, plates, starchy, veg, lunchDays, noLunchDays, dots, grain, headline, suggest, options, also };
 }
 

@@ -9,6 +9,7 @@ import { useStore } from '../store';
 import { C } from '../theme';
 import { T } from '../ui';
 import { spacedCode } from '../words';
+import { familyStep } from '../week';
 
 /**
  * The caregiver's first screen after setting the table. Their job is not to share their own plate: it is to
@@ -24,6 +25,9 @@ export default function InviteStart() {
   const [copied, setCopied] = useState(false);
   const [alerts, setAlerts] = useState<boolean | null>(null);
   if (!family || !me) return null;
+  // A sibling joining a table where the parent already sits has nobody to invite: welcome them in instead.
+  const atTable = family.members.filter((m) => m.role === 'parent' && m.joined && m.id !== me.id);
+  if (atTable.length) return <SiblingStart parentName={atTable.map((m) => m.name).join(' and ')} many={atTable.length > 1} />;
 
   const waiting = family.members.filter((m) => m.role === 'parent' && !m.joined && m.id !== me.id);
   const helpers = family.members.filter((m) => m.role !== 'parent' && !m.joined && m.id !== me.id);
@@ -168,6 +172,87 @@ function Stepline({ n, text }: { n: number; text: string }) {
       <T size={S.body} style={{ flex: 1, lineHeight: 22 }}>
         {text}
       </T>
+    </View>
+  );
+}
+
+/**
+ * The first screen for a sibling or helper who joins a table the parent already sits at. It says who is
+ * here, what they will see, and the one rule that matters: the parent picks the step, others suggest.
+ */
+function SiblingStart({ parentName, many }: { parentName: string; many: boolean }) {
+  const store = useStore();
+  const insets = useSafeAreaInsets();
+  const [alerts, setAlerts] = useState(true);
+  const family = store.family!;
+  const me = store.me!;
+  const here = family.members.filter((m) => m.joined && m.id !== me.id);
+  const step = familyStep(family);
+  return (
+    <View style={{ flex: 1, backgroundColor: C.rice }}>
+      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 130 }}>
+        <View style={{ backgroundColor: C.mint, borderBottomLeftRadius: 32, borderBottomRightRadius: 32, paddingTop: insets.top + 24, paddingHorizontal: 20, paddingBottom: 20, gap: 14 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 10 }}>
+            <View style={{ flex: 1 }}>
+              <T w="bold" size={S.small} color={C.deep}>
+                Welcome, {me.name}
+              </T>
+              <T w="bold" size={S.display} style={{ lineHeight: 36 }}>
+                You're at {parentName}'s table
+              </T>
+            </View>
+            <Mado mood="happy" width={84} />
+          </View>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
+            {here.map((m) => (
+              <View key={m.id} style={{ alignItems: 'center', gap: 2, width: 64 }}>
+                <Face member={m} size={44} ring={C.mint} />
+                <T w="bold" size={S.small} numberOfLines={1}>
+                  {m.name}
+                </T>
+              </View>
+            ))}
+          </View>
+        </View>
+        <View style={{ padding: 20, gap: 14, maxWidth: 480, width: '100%', alignSelf: 'center' }}>
+          <View style={[card, { gap: 12 }]}>
+            <T w="bold" size={S.small} color={C.leaf}>
+              What you'll see
+            </T>
+            <Stepline n={1} text={`${parentName}'s plates as they share them. Send a heart, that's all it takes.`} />
+            <Stepline n={2} text={`Every Sunday, ${parentName}'s week in plain words.`} />
+            <Stepline n={3} text={`${parentName} ${many ? 'pick' : 'picks'} one small step a week. You can suggest one.`} />
+          </View>
+          {step ? (
+            <View style={[card, { backgroundColor: C.mint, gap: 4 }]}>
+              <T w="bold" size={S.small} color={C.deep}>
+                This week the family is trying
+              </T>
+              <T w="bold" size={S.title}>
+                {step.title}
+              </T>
+            </View>
+          ) : null}
+          <Pressable onPress={() => setAlerts(!alerts)} accessibilityRole="switch" accessibilityState={{ checked: alerts }} style={[card, { flexDirection: 'row', alignItems: 'center', gap: 12 }]}>
+            <View style={{ width: 28, height: 28, borderRadius: 8, borderWidth: 2, borderColor: alerts ? C.leaf : C.line, backgroundColor: alerts ? C.leaf : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+              {alerts ? <Icon name="check" size={18} color={C.white} /> : null}
+            </View>
+            <T w="bold" size={S.body} style={{ flex: 1 }}>
+              Tell me when {parentName} {many ? 'share' : 'shares'} a plate, and when the week is ready
+            </T>
+          </Pressable>
+        </View>
+      </ScrollView>
+      <View style={{ position: 'absolute', left: 20, right: 20, bottom: insets.bottom + 16 }}>
+        <BigButton
+          label={many ? 'Go to the table' : `See ${parentName}'s day`}
+          icon="next"
+          onPress={async () => {
+            await store.setFamilyAlerts(alerts).catch(() => undefined);
+            store.setPrefs({ onboarded: true });
+          }}
+        />
+      </View>
     </View>
   );
 }

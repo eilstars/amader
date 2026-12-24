@@ -7,13 +7,15 @@ import { S } from './design';
 import { Meal, Parts, Spot } from './types';
 import { Icon } from './design';
 import { DOCTORS_PLATE } from './plateWords';
+import { useStore } from './store';
+import { Key } from './i18n';
 
 /** One color per food group, the same on the photo, the plates and the key. */
 export const GROUP = {
-  grain: { color: '#F2C14E', label: 'Rice' },
-  veg: { color: '#2E9B4F', label: 'Vegetables' },
-  protein: { color: '#C8542B', label: 'Protein' },
-} as const;
+  grain: { color: '#F2C14E', label: 'Rice', key: 'rice' },
+  veg: { color: '#2E9B4F', label: 'Vegetables', key: 'grpVeg' },
+  protein: { color: '#C8542B', label: 'Protein', key: 'grpProtein' },
+} as const satisfies Record<string, { color: string; label: string; key: Key }>;
 
 const RIM = '#C9D1CC';
 const INNER = '#EEF1EE';
@@ -56,22 +58,23 @@ export function PlatePie({ parts, size = 96, ring = RIM }: { parts: Parts; size?
 
 /** This plate next to the doctor's plate, with one key. The only measure the person sees. */
 export function PlateCompare({ parts, starch }: { parts: Parts; starch?: string }) {
+  const { t } = useStore();
   return (
     <View accessible accessibilityLabel="This plate next to the doctor's plate, which is half vegetables" style={{ gap: 10 }}>
       <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 26 }}>
         <View style={{ alignItems: 'center', gap: 4 }}>
           <PlatePie parts={parts} size={96} />
           <T w="bold" size={S.body}>
-            This plate
+            {t('thisPlate')}
           </T>
         </View>
         <T w="semibold" size={S.body} color={C.muted}>
-          vs
+          {t('vs')}
         </T>
         <View style={{ alignItems: 'center', gap: 4 }}>
           <PlatePie parts={DOCTORS_PLATE} size={96} ring={C.lightGreen} />
           <T w="bold" size={S.body} color={C.leaf}>
-            Doctor's plate
+            {t('doctorsPlate')}
           </T>
         </View>
       </View>
@@ -80,7 +83,7 @@ export function PlateCompare({ parts, starch }: { parts: Parts; starch?: string 
           <View key={g} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: GROUP[g].color }} />
             <T w="semibold" size={S.small} color={C.deep}>
-              {g === 'grain' && starch ? starch : GROUP[g].label}
+              {g === 'grain' && starch ? starch : t(GROUP[g].key)}
             </T>
           </View>
         ))}
@@ -94,6 +97,7 @@ export function PlateCompare({ parts, starch }: { parts: Parts; starch?: string 
  * photo's own shape, so a spot in percent lands where Mado saw it. Shown only when Mado is sure of the plate.
  */
 export function ShadedPhoto({ uri, width, height, spots, maxHeight, starch }: { uri: string; width?: number; height?: number; spots?: Spot[]; maxHeight: number; starch?: string }) {
+  const { t } = useStore();
   const ratio = width && height ? width / height : 4 / 3;
   return (
     <View style={{ width: '100%', maxHeight, aspectRatio: ratio, alignSelf: 'center' }}>
@@ -118,7 +122,7 @@ export function ShadedPhoto({ uri, width, height, spots, maxHeight, starch }: { 
         <View key={`l${i}`} pointerEvents="none" style={{ position: 'absolute', left: `${s.x}%`, top: `${s.y}%`, transform: [{ translateX: -34 }, { translateY: -13 }], width: 68, alignItems: 'center' }}>
           <View style={{ backgroundColor: 'rgba(27,42,34,0.75)', borderRadius: 13, paddingHorizontal: 10, paddingVertical: 2 }}>
             <T w="bold" size={13} color={C.white} numberOfLines={1}>
-              {s.group === 'grain' && starch ? starch : s.group === 'veg' ? 'Veg' : GROUP[s.group].label}
+              {s.group === 'grain' && starch ? starch : s.group === 'veg' ? t('grpVegShort') : t(GROUP[s.group].key)}
             </T>
           </View>
         </View>

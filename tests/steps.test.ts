@@ -91,3 +91,13 @@ test('the longest pair of step ids fits the 40 character column', () => {
   const ids = ['half-rice', 'swap-grain', 'veg-first', 'lunch', 'walk'] as const;
   for (const a of ids) for (const b of ids) assert.ok(suggestQuest({ quest: stepQuest(a) }, b).length <= 40);
 });
+
+test('a thin week says so instead of reading a pattern into two plates', async () => {
+  const { weekReport } = await import('../src/week');
+  const now = new Date();
+  const meal = (h: number) => ({ id: String(h), memberId: 'a', date: new Date(now.getTime() - h * 3_600_000).toISOString(), slot: 'dinner' as const, photo: null, handfuls: 3, hearts: [], parts: { grain: 70, veg: 5, protein: 20, other: 5 } });
+  const r = weekReport([meal(1), meal(30)], 'a', now);
+  assert.equal(r.plates, 2);
+  assert.match(r.headline, /^Just 2 plates this week/);
+  assert.equal(r.also, null);
+});

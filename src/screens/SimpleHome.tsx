@@ -6,7 +6,8 @@ import { useStore } from '../store';
 import { C } from '../theme';
 import { Meal, Member } from '../types';
 import { T } from '../ui';
-import { dayName, greeting, sameDay, slotName } from '../words';
+import { daysBetween, sameDay, slotName } from '../words';
+import { Key } from '../i18n';
 import { familyStep, stepDays, suggestedStep, weekReport } from '../week';
 import { dayKey } from '../starch';
 import { MadoSays, MiniPlate } from '../plate';
@@ -36,15 +37,24 @@ export default function ParentHome({ onAdd, onMe, onMeal, onPerson, onReport }: 
   const from = note ? store.member(note.fromId) : undefined;
   const breakEnds = prefs.breakUntil ? new Date(prefs.breakUntil) : null;
   const other = latestFromFamily(meals, me.id, today);
+  // Back after a few quiet days: Mado is glad, never asks where they were.
+  const lastMine = meals.find((m) => m.memberId === me.id);
+  const away = lastMine ? daysBetween(new Date(lastMine.date), today) : 0;
   const otherName = other ? store.member(other.memberId)?.name : undefined;
 
+  const { t } = store;
+  const lang = store.prefs.lang ?? 'en';
   const madoLine = store.onBreak
-    ? `Resting until ${breakEnds ? dayName(breakEnds) : 'later'}. No reminders till then.`
+    ? t('madoResting', { day: breakEnds ? breakEnds.toLocaleDateString(lang, { weekday: 'long' }) : '…' })
     : mine
-      ? 'Thank you! Your family can see your plate.'
-      : other && otherName
-        ? `${otherName} shared ${other.slot === 'snack' ? 'a snack' : slotName(other.slot).toLowerCase()}. Show yours?`
-        : 'Show me your plate when you eat.';
+      ? t('madoThanks')
+      : away >= 3
+        ? t('madoBack')
+        : other && otherName
+          ? t('madoOtherShared', { name: otherName, meal: other.slot === 'snack' ? t('aSnack') : lang === 'en' ? slotName(other.slot).toLowerCase() : t(other.slot as Key) })
+          : t('madoWhenEat');
+  const hour = today.getHours();
+  const hello = t(hour < 12 ? 'greetMorning' : hour < 17 ? 'greetAfternoon' : 'greetEvening');
 
   const people: Member[] = [...family.members.filter((m) => m.id !== me.id && m.joined), me];
 
@@ -67,19 +77,19 @@ export default function ParentHome({ onAdd, onMe, onMeal, onPerson, onReport }: 
         <View style={{ backgroundColor: C.deep, borderBottomLeftRadius: 36, borderBottomRightRadius: 36, paddingTop: insets.top + 18, paddingHorizontal: 22, paddingBottom: 26, gap: 16 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
             <T w="semibold" size={S.body} color={C.lightGreen}>
-              {greeting()}, {me.name}
+              {hello}, {me.name}
             </T>
             <RoundIcon name="gear" onPress={onMe} label="Settings" bg="rgba(255,255,255,0.12)" color={C.white} />
           </View>
           <T w="bold" size={48} color={C.white} style={{ lineHeight: 54 }}>
-            {mine ? 'Shared today' : 'Did you eat?'}
+            {mine ? t('sharedToday') : t('didYouEat')}
           </T>
           <MadoSays text={madoLine} mood={mine ? 'happy' : 'hello'} />
         </View>
 
         <View style={{ paddingHorizontal: 22, paddingTop: 22, gap: 12 }}>
           <T w="bold" size={S.small} color={C.muted} style={{ letterSpacing: 0.5 }}>
-            YOUR TABLE TODAY
+            {t('yourTableToday')}
           </T>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14 }}>
             {people.map((m) => {
@@ -108,10 +118,10 @@ export default function ParentHome({ onAdd, onMe, onMeal, onPerson, onReport }: 
                     </View>
                   )}
                   <T w="bold" size={S.body} numberOfLines={1}>
-                    {you ? 'You' : m.name}
+                    {you ? t('you') : m.name}
                   </T>
                   <T w="semibold" size={S.small} color={meal ? C.leaf : C.muted}>
-                    {meal ? slotName(meal.slot) : 'Not yet'}
+                    {meal ? (lang === 'en' ? slotName(meal.slot) : t(meal.slot as Key)) : t('notYet')}
                   </T>
                 </Pressable>
               );
@@ -135,15 +145,15 @@ export default function ParentHome({ onAdd, onMe, onMeal, onPerson, onReport }: 
       <View style={{ position: 'absolute', left: 22, right: 22, bottom: insets.bottom + 18, gap: 8 }}>
         {store.onBreak ? (
           <>
-            <BigButton label="Share a plate anyway" icon="camera" kind="line" onPress={onAdd} />
+            <BigButton label={t('shareAnyway')} icon="camera" kind="line" onPress={onAdd} />
             <Pressable onPress={() => store.takeBreak(null)} accessibilityRole="button" hitSlop={8}>
               <T w="bold" size={S.small} color={C.deep} center>
-                End the break
+                {t('endBreak')}
               </T>
             </Pressable>
           </>
         ) : (
-          <BigButton label={mine ? 'Snap another plate' : 'Snap my plate'} icon="camera" onPress={onAdd} height={92} size={25} style={{ borderRadius: 32, shadowColor: C.leaf, shadowOpacity: 0.3, shadowRadius: 14, shadowOffset: { width: 0, height: 10 }, elevation: 5 }} />
+          <BigButton label={mine ? t('snapAnother') : t('photoFirst')} icon="camera" onPress={onAdd} height={92} size={25} style={{ borderRadius: 32, shadowColor: C.leaf, shadowOpacity: 0.3, shadowRadius: 14, shadowOffset: { width: 0, height: 10 }, elevation: 5 }} />
         )}
       </View>
     </View>

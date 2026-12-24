@@ -17,6 +17,8 @@ export interface Member {
   tint: number;
   /** False until this person has opened their invite. */
   joined: boolean;
+  /** End of a break this person took, so the family reads a quiet week as rest. Null or missing when not resting. */
+  restingUntil?: string | null;
 }
 
 /**
@@ -233,6 +235,8 @@ export interface Backend {
   addPerson(code: string, name: string, role?: Role): Promise<Member>;
   /** Saves this phone's push address so the family can tell it when someone eats or comments. */
   savePushToken(code: string, meId: string, token: string | null): Promise<void>;
+  /** Starts (an end date) or ends (null) a break for this person's own seat. */
+  setResting(code: string, meId: string, until: string | null): Promise<void>;
   /** Asks the server to tell the rest of the family about a meal or a comment. Never throws. */
   notifyFamily(code: string, event: { kind: 'meal'; mealId: string } | { kind: 'comment'; cheerId: string }): Promise<void>;
   load(code: string): Promise<{ family: Family; meals: Meal[]; cheers: Cheer[]; ticks: Tick[]; dishes?: FamilyDish[] } | null>;

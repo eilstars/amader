@@ -7,7 +7,7 @@ import { unitWord } from '../words';
 const BUCKET = 'meal-photos';
 const VOICE = 'meal-voice';
 
-type MemberRow = { id: string; name: string; role: Role; tint: number; joined: boolean; created_at: string };
+type MemberRow = { id: string; name: string; role: Role; tint: number; joined: boolean; created_at: string; resting_until?: string | null };
 type MealRow = {
   id: string;
   member_id: string;
@@ -155,6 +155,11 @@ export function makeSupabaseBackend(url: string, anonKey: string): Backend {
       return { id: row.id, name: row.name, role: row.role, tint: row.tint, joined: row.joined };
     },
 
+    async setResting(_code, meId, until) {
+      const { error } = await db.rpc('set_resting', { p_member: meId, p_until: until });
+      if (error) throw new Error(error.message);
+    },
+
     async savePushToken(_code, meId, token) {
       await signedIn();
       const { error } = await db.rpc('save_push_token', { p_member: meId, p_token: token });
@@ -185,7 +190,7 @@ export function makeSupabaseBackend(url: string, anonKey: string): Backend {
       fail(fam.error);
       if (!fam.data) return null;
       folders.set(code, fam.data.folder as string);
-      const mem = await db.from('members').select('id, name, role, tint, joined, created_at').eq('family_code', code).order('created_at');
+      const mem = await db.from('members').select('id, name, role, tint, joined, created_at, resting_until').eq('family_code', code).order('created_at');
       fail(mem.error);
       const since = new Date(Date.now() - 120 * 86_400_000).toISOString();
       const tickSince = new Date(Date.now() - 21 * 86_400_000).toISOString().slice(0, 10);
@@ -204,7 +209,7 @@ export function makeSupabaseBackend(url: string, anonKey: string): Backend {
       const ticks: Tick[] = ((tickRows.data ?? []) as { member_id: string; day: string; kind: string }[]).map((t) => ({ memberId: t.member_id, day: t.day, kind: t.kind }));
       fail(mealRows.error);
       fail(cheerRows.error);
-      const members: Member[] = ((mem.data ?? []) as MemberRow[]).map((m) => ({ id: m.id, name: m.name, role: m.role, tint: m.tint, joined: m.joined }));
+      const members: Member[] = ((mem.data ?? []) as MemberRow[]).map((m) => ({ id: m.id, name: m.name, role: m.role, tint: m.tint, joined: m.joined, restingUntil: m.resting_until ?? null }));
       const family: Family = { code: fam.data.code, members, goalFood: fam.data.goal_food, goalHandfuls: fam.data.goal_handfuls, quest: (fam.data.quest as string | null) ?? null, costumes: (fam.data.costumes as string[] | null) ?? [], path: (fam.data.path as Family['path'] | null) ?? {} };
       const rows = (mealRows.data ?? []) as unknown as MealRow[];
       await Promise.all([

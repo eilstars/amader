@@ -114,6 +114,8 @@ create index if not exists ticks_family_day on public.ticks (family_code, day de
 
 -- Where to send "Mom shared lunch". Only the server reads it: no one in the family can select it.
 alter table public.members add column if not exists push_token text check (push_token is null or char_length(push_token) <= 200);
+-- A break the person took ("resting until Sunday"). The family sees it, so a quiet week reads as rest, not worry.
+alter table public.members add column if not exists resting_until timestamptz;
 
 -- Notes between family members: "You're doing great, Ammi!"
 create table if not exists public.cheers (
@@ -495,6 +497,11 @@ begin
       where id = v_me;
     return json_build_object('code', v_code, 'me_id', v_me);
   end if;
+  -- Someone with this name already sits here: most likely the same person on a new phone. A second seat
+  -- would split their meals in two, so send them to the new-phone link instead.
+  if exists (select 1 from public.members where family_code = v_code and joined and lower(name) = lower(trim(coalesce(p_name, '')))) then
+    raise exception 'SAME_NAME';
+  end if;
   if (select count(*) from public.members where user_id = auth.uid()) >= 5 then
     raise exception 'This phone is already in the most families allowed.';
   end if;
@@ -538,6 +545,16 @@ begin
 end;
 $$;
 
+-- Starts or ends a break, for the caller's own seat only. At most two weeks, so a break can't hide someone for good.
+create or replace function public.set_resting(p_member uuid, p_until timestamptz)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  update public.members
+    set resting_until = case when p_until is null or p_until <= now() then null else least(p_until, now() + interval '14 days') end
+    where id = p_member and user_id = auth.uid();
+end;
+$$;
+
 -- "Delete my meals and leave." Removes the person, their meals and their hearts.
 create or replace function public.delete_me(p_member uuid)
 returns void language plpgsql security definer set search_path = public as $$
@@ -564,6 +581,8 @@ revoke execute on function public.add_person(text, text, text) from public, anon
 revoke execute on function public.save_push_token(uuid, text) from public, anon;
 grant execute on function public.add_person(text, text, text) to authenticated;
 grant execute on function public.save_push_token(uuid, text) to authenticated;
+revoke execute on function public.set_resting(uuid, timestamptz) from public, anon;
+grant execute on function public.set_resting(uuid, timestamptz) to authenticated;
 revoke execute on function public.check_code_tries() from public, anon, authenticated;
 grant execute on function public.my_family_codes() to authenticated;
 grant execute on function public.meal_family(uuid) to authenticated;
@@ -646,7 +665,7 @@ grant select on public.families to authenticated;
 grant update (goal_food, goal_handfuls, quest, costumes) on public.families to authenticated;
 grant select, insert, delete on public.ticks to authenticated;
 -- Not user_id: family members never need each other's sign-in ids.
-grant select (id, family_code, name, role, tint, joined, created_at) on public.members to authenticated;
+grant select (id, family_code, name, role, tint, joined, created_at, resting_until) on public.members to authenticated;
 grant select, insert, delete on public.meals to authenticated;
 grant select, insert, delete on public.hearts to authenticated;
 grant select, insert, delete on public.examples to authenticated;

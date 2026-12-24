@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Image, Pressable, RefreshControl, ScrollView, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useStore } from '../store';
+import { resting, useStore } from '../store';
 import { C } from '../theme';
 import { Meal, Member } from '../types';
 import { T } from '../ui';
@@ -10,7 +10,8 @@ import { familyStreak } from '../game';
 import { sendOnWhatsApp } from '../nudge';
 import { BigButton, Chip, DayDots, Face, Icon, K, Mado, River, S, card } from '../design';
 import { MiniPlate, PlatePie } from '../plate';
-import { greeting, sameDay } from '../words';
+import { dayName, daysBetween, greeting, sameDay } from '../words';
+import { shareText } from '../share';
 import { PILOT } from '../pilot';
 import { focusMembers } from '../starch';
 import { familyStep, plateLine, stepDays, suggestedStep, weekReport } from '../week';
@@ -167,6 +168,75 @@ function MealTiles({ person, onMeal }: { person: Member; onMeal: (id: string) =>
   );
 }
 
+/**
+ * When the person looked after goes quiet. Never "she missed meals": plates can wait. The card offers a plain
+ * hello that isn't about food, and a way back in for the most common real cause, a new or reset phone.
+ */
+/** True when the quiet or resting card takes the place of today's meal tiles. */
+function quietOrResting(person: Member, meals: Meal[]): boolean {
+  if (todaysPlate(meals, person.id)) return false;
+  if (resting(person)) return true;
+  const last = meals.find((m) => m.memberId === person.id);
+  return !!last && daysBetween(new Date(last.date), new Date()) >= 2;
+}
+
+function QuietCard({ person }: { person: Member }) {
+  const store = useStore();
+  const [note, setNote] = useState<string | null>(null);
+  const last = store.meals.find((m) => m.memberId === person.id);
+  const today = new Date();
+  if (todaysPlate(store.meals, person.id)) return null;
+  if (resting(person)) {
+    const until = new Date(person.restingUntil!);
+    return (
+      <View style={{ backgroundColor: C.white, borderRadius: 22, padding: 16, gap: 4 }}>
+        <T w="bold" size={S.title}>
+          {person.name} is resting until {daysBetween(today, until) > 6 ? until.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : dayName(until)}
+        </T>
+        <T size={S.body} color={C.muted}>
+          No reminders for {person.name} till then. The streak waits too.
+        </T>
+      </View>
+    );
+  }
+  // Only after two quiet days, and only once they have shared before: a new arrival gets time to start.
+  if (!last) return null;
+  const quiet = daysBetween(new Date(last.date), today);
+  if (quiet < 2) return null;
+  return (
+    <View style={{ backgroundColor: C.white, borderRadius: 22, padding: 16, gap: 10 }}>
+      <T w="bold" size={S.title} style={{ lineHeight: 26 }}>
+        {person.name} hasn't shared since {quiet > 6 ? 'last week' : dayName(new Date(last.date))}
+      </T>
+      <T size={S.body} color={C.muted}>
+        No need to ask about food. A hello is enough.
+      </T>
+      <BigButton label="Send a hello" icon="whatsapp" onPress={() => sendOnWhatsApp(`Hi ${person.name}, thinking of you. How was your day?`)} height={54} />
+      <Pressable
+        accessibilityRole="button"
+        hitSlop={8}
+        onPress={async () => {
+          try {
+            const how = await shareText(await store.rejoinLink(person.id));
+            setNote(how === 'copied' ? 'Link copied. Send it to them.' : 'Sent. The link works once, for one day.');
+          } catch {
+            setNote("We couldn't make a link. Check the connection and try again.");
+          }
+        }}
+      >
+        <T w="bold" size={S.small} color={C.deep} style={{ textDecorationLine: 'underline' }}>
+          New phone or logged out? Send a way back in
+        </T>
+      </Pressable>
+      {note ? (
+        <T w="semibold" size={S.small} color={C.leaf}>
+          {note}
+        </T>
+      ) : null}
+    </View>
+  );
+}
+
 /** The newest plate from the person looked after, Mado's line on it, and one way to answer: a heart. */
 function LatestPlate({ person, onMeal }: { person: Member; onMeal: (id: string) => void }) {
   const store = useStore();
@@ -282,7 +352,8 @@ export default function Home({ onAdd, onMeal, onPerson, onQuest, onRecap, onRepo
           {streak > 1 ? <Chip text={`${streak} days in a row`} icon="check" /> : null}
         </View>
         <WaitingCard />
-        {parent ? <MealTiles person={parent} onMeal={onMeal} /> : null}
+        {parent ? <QuietCard person={parent} /> : null}
+        {parent && !quietOrResting(parent, meals) ? <MealTiles person={parent} onMeal={onMeal} /> : null}
       </View>
 
       <View style={{ paddingHorizontal: 20, gap: 14, marginTop: 18 }}>

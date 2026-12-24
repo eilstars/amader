@@ -46,3 +46,11 @@ after (the parent) shares plates. Every screen should answer "what do I do next?
 - One main button, and it is the next step in this file.
 - Nothing empty: if a card has nothing to show yet, say what it is waiting for and what to do.
 - One progress system: the family's weekly step (plus the family streak). No second path or points to learn.
+
+## Hard cases (round 4)
+
+- **Parent goes quiet.** After two days with no plate, the caregiver's home swaps the meal tiles for one card: "Ammi hasn't shared since Sunday. No need to ask about food. A hello is enough." with a WhatsApp hello that doesn't mention food, and "New phone or logged out? Send a way back in" (the new-phone link). When the parent comes back, Mado says "Welcome back! Nothing to catch up on. Just today."
+- **Parent takes a break.** The break is now saved on her seat (`members.resting_until`, at most 14 days, only she can set it), so the family sees "Ammi is resting until Monday" instead of worrying.
+- **Thin week.** Under 3 plates, the Sunday report says "Just 2 plates this week, not enough to see a pattern" and skips the pattern cards.
+- **Sibling joins a table the parent already sits at.** They get "You're at Ammi's table": who is here, what they'll see, the step running now, "Ammi picks, you can suggest", and alerts on. Not the invite screen.
+- **New phone.** The first screen has "Had Amader on another phone?", which explains the new-phone link. Joining again with the same name as someone already at the table is refused by the server (`SAME_NAME`), so meals are never split across two seats, and the join screen points to the link.

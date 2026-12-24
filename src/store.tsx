@@ -115,6 +115,18 @@ export function homeToday(p: Pick<Prefs, 'sameHome' | 'homeWeekends' | 'homeDays
   return !!p.homeWeekends && (d === 0 || d === 6);
 }
 
+/** Someone with this name already sits at the table: almost always the same person on a new phone. */
+export class SameNameError extends Error {
+  constructor(public who: string) {
+    super(`${who} is already at this table.`);
+  }
+}
+
+/** True while this person's break runs. Works for anyone in the family, from what they shared. */
+export function resting(m: { restingUntil?: string | null } | null | undefined, now = new Date()): boolean {
+  return !!m?.restingUntil && new Date(m.restingUntil).getTime() > now.getTime();
+}
+
 function onBreak(p: Prefs, now = new Date()): boolean {
   return !!p.breakUntil && new Date(p.breakUntil).getTime() > now.getTime();
 }
@@ -472,7 +484,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         return (cloudBackend ?? localBackend).inviteInfo(code);
       },
       async joinFamily(input) {
-        await start(await (cloudBackend ?? localBackend).joinFamily(input));
+        const joined = await (cloudBackend ?? localBackend).joinFamily(input).catch((e: unknown) => {
+          if (e instanceof Error && /SAME_NAME/.test(e.message)) throw new SameNameError(input.name);
+          throw e;
+        });
+        await start(joined);
         setPendingCode(null);
       },
       async loadDemo() {
@@ -800,6 +816,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         const today = new Date();
         const doneToday = meals.filter((m) => m.memberId === session?.meId && sameDay(new Date(m.date), today)).map((m) => m.slot);
         savePrefs({ breakUntil });
+        // The family sees the break too, so a quiet few days read as rest, not worry.
+        if (session) {
+          setFamily((f) => (f ? { ...f, members: f.members.map((m) => (m.id === session.meId ? { ...m, restingUntil: breakUntil } : m)) } : f));
+          backendFor(session).setResting(session.code, session.meId, breakUntil).catch(() => undefined);
+        }
         await syncReminders(planFor(next, doneToday, today, weeklyFor(next, family, session?.meId)));
       },
     };

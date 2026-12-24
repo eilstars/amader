@@ -58,6 +58,12 @@ export const localBackend: Backend & { seedDemo(): Promise<Session>; clear(): Pr
 
   // On this phone only there is no one else to tell.
   async savePushToken() {},
+
+  async setResting(_code, meId, until) {
+    const family = await read<Family>(FAMILY);
+    if (!family) return;
+    await write(FAMILY, { ...family, members: family.members.map((m) => (m.id === meId ? { ...m, restingUntil: until } : m)) });
+  },
   async notifyFamily() {},
 
   async joinFamily({ code, name, role }) {
