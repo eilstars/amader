@@ -28,6 +28,8 @@ import { T } from '../ui';
 import { slotAt } from '../words';
 import StarchHelp from './StarchHelp';
 import { pickFromGuess } from '../guess';
+import { MadoSays, PlateCompare, ShadedPhoto } from '../plate';
+import { plateHeadline } from '../plateWords';
 import { familyStep, stepDays, weekReport } from '../week';
 import { familyStreak } from '../game';
 import { DayDots } from '../design';
@@ -75,6 +77,8 @@ export default function StarchLog({ onClose, onPath }: { onClose: () => void; on
   const [help, setHelp] = useState(false);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  // 'tap' is the fallback: pick the starch and amount by hand. The photo is the main way in.
+  const [mode, setMode] = useState<'photo' | 'tap'>('photo');
   const [saved, setSaved] = useState<{ grains: number } | null>(null);
   const touched = useRef(false);
 
@@ -126,7 +130,7 @@ export default function StarchLog({ onClose, onPath }: { onClose: () => void; on
       if (result.canceled || !result.assets?.length) return;
       // Shrinking also strips where the photo was taken (GPS). If it fails, the original is never used.
       const small = await manipulateAsync(result.assets[0].uri, [{ resize: { width: 1000 } }], { compress: 0.6, format: SaveFormat.JPEG, base64: true });
-      const taken = { uri: small.uri, base64: small.base64 ?? null };
+      const taken = { uri: small.uri, base64: small.base64 ?? null, width: small.width, height: small.height };
       touched.current = false;
       setPhoto(taken);
       look(taken);
@@ -177,6 +181,108 @@ export default function StarchLog({ onClose, onPath }: { onClose: () => void; on
           : pick.unsure === 'amount'
             ? t('madoHowMuch')
             : t('madoGuess');
+  const slotRow = (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+      {SLOTS.map((s) => (
+        <Pressable
+          key={s}
+          onPress={() => setSlot(s)}
+          accessibilityRole="button"
+          accessibilityState={{ selected: s === slot }}
+          style={{ minHeight: 44, paddingHorizontal: 14, borderRadius: 22, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: s === slot ? C.leaf : C.white, borderWidth: s === slot ? 0 : 1.5, borderColor: C.line }}
+        >
+          <Icon name={SLOT_ICON[s]} size={18} color={s === slot ? C.white : C.deep} />
+          <T w="bold" size={S.small} color={s === slot ? C.white : C.deep}>
+            {t(s as Key)}
+          </T>
+        </Pressable>
+      ))}
+    </ScrollView>
+  );
+
+  // 1. Before a photo: one job, snap the plate. Tapping it in is a quiet link.
+  if (!photo && mode === 'photo') {
+    return (
+      <View style={{ flex: 1, backgroundColor: C.rice, paddingTop: insets.top + 10, paddingHorizontal: 20, paddingBottom: insets.bottom + 20, gap: 18 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <View style={{ flex: 1 }}>{slotRow}</View>
+          <RoundIcon name="close" onPress={onClose} label={t('close')} />
+        </View>
+        <View style={{ flex: 1, justifyContent: 'center', gap: 24 }}>
+          <MadoSays text={t('madoShowMe')} sub={t('showPlateSub')} mood="hello" size={76} />
+          {note ? (
+            <T size={S.body} color={C.deep}>
+              {note}
+            </T>
+          ) : null}
+        </View>
+        <BigButton label={t('photoFirst')} icon="camera" onPress={() => takePhoto(true)} height={96} size={24} />
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 6 }}>
+          <Pressable onPress={() => takePhoto(false)} accessibilityRole="button" hitSlop={10}>
+            <T w="bold" size={S.body} color={C.deep} style={{ textDecorationLine: 'underline' }}>
+              {t('choosePhoto')}
+            </T>
+          </Pressable>
+          <Pressable onPress={() => setMode('tap')} accessibilityRole="button" hitSlop={10}>
+            <T w="bold" size={S.body} color={C.deep} style={{ textDecorationLine: 'underline' }}>
+              {t('orTapIt')}
+            </T>
+          </Pressable>
+        </View>
+      </View>
+    );
+  }
+
+  // 2. Mado read the photo and is sure: the photo with each food shaded, this plate against the doctor's plate,
+  // and one button. Anything Mado isn't sure of goes to the tap screen below instead.
+  const sureRead = photo && mode === 'photo' && (looking || (guess && pick && pick.unsure === null));
+  if (photo && sureRead) {
+    const starchName = pick?.starch ? t(pick.starch as Key) : undefined;
+    const showSplit = !!guess?.parts && !!pick?.split;
+    return (
+      <View style={{ flex: 1, backgroundColor: '#2B2622' }}>
+        <View style={{ flex: 1, justifyContent: 'center', paddingTop: insets.top }}>
+          <ShadedPhoto uri={photo.uri} width={photo.width} height={photo.height} spots={!looking && showSplit ? guess?.spots : []} maxHeight={420} starch={starchName} />
+          <View style={{ position: 'absolute', top: insets.top + 10, left: 16, right: 16, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+            <RoundIcon name="close" onPress={onClose} label={t('close')} bg="rgba(0,0,0,0.35)" color={C.white} />
+            <View style={{ backgroundColor: 'rgba(0,0,0,0.35)', borderRadius: 16, paddingHorizontal: 14, paddingVertical: 6 }}>
+              <T w="bold" size={S.small} color={C.white}>
+                {t(slot as Key)}
+              </T>
+            </View>
+          </View>
+        </View>
+        <View style={{ backgroundColor: C.rice, borderTopLeftRadius: 32, borderTopRightRadius: 32, marginTop: -28, paddingTop: 22, paddingHorizontal: 20, paddingBottom: insets.bottom + 16, gap: 16 }}>
+          {looking ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 20 }}>
+              <ActivityIndicator color={C.leaf} />
+              <T w="bold" size={S.title}>
+                {t('madoLooking')}
+              </T>
+            </View>
+          ) : (
+            <>
+              <MadoSays text={showSplit && guess ? plateHeadline(guess.parts, starchName) : t('madoGuess')} sub={guess?.dish || undefined} />
+              {showSplit && guess ? <PlateCompare parts={guess.parts} starch={starchName} /> : null}
+            </>
+          )}
+          {note ? (
+            <T size={S.body} color={C.deep}>
+              {note}
+            </T>
+          ) : null}
+          <BigButton label={busy ? t('sharing') : t('looksRight')} icon="check" onPress={share} disabled={busy || looking || !me} height={76} size={22} />
+          <Pressable onPress={() => setMode('tap')} disabled={looking} accessibilityRole="button" hitSlop={8} style={{ alignSelf: 'center' }}>
+            <T w="bold" size={S.body} color={C.deep} style={{ textDecorationLine: 'underline' }}>
+              {t('fixIt')}
+            </T>
+          </Pressable>
+        </View>
+      </View>
+    );
+  }
+
+  // 3. Tapping it in: with a photo Mado wasn't sure of, without a photo, or to fix a read.
   return (
     <View style={{ flex: 1, backgroundColor: C.rice }}>
       <ScrollView contentContainerStyle={{ paddingTop: insets.top + 10, paddingHorizontal: 16, paddingBottom: insets.bottom + 120, gap: 14 }}>
@@ -214,7 +320,6 @@ export default function StarchLog({ onClose, onPath }: { onClose: () => void; on
               </T>
               <RoundIcon name="close" onPress={() => { setPhoto(null); setGuess(null); }} label={t('noPhoto')} bg={C.soft} />
             </View>
-            {guess?.parts && pick?.split && !looking ? <PlateSplit parts={guess.parts} /> : null}
           </View>
         ) : null}
         {/* The first photo asks before anything leaves the phone for the AI. Until then, and after a no, nothing is sent. */}

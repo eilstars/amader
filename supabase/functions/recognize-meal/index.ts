@@ -65,6 +65,17 @@ const Guess = z.object({
   starch_sure: z.enum(["high", "medium", "low"]).describe("How sure you are about which starch it is. low if it could easily be another starch, is hidden under curry, or you can't see it."),
   amount_sure: z.enum(["high", "medium", "low"]).describe("How sure you are about starch_amount. low if the plate is cut off, piled up, in a bowl you can't see into, or has nothing to judge size by."),
   shares_sure: z.enum(["high", "medium", "low"]).describe("How sure you are about the four percentages. low if dishes are mixed together, stacked, or partly out of the photo."),
+  spots: z
+    .array(
+      z.object({
+        group: z.enum(["grain", "veg", "protein"]).describe("grain: rice, roti, bread, noodles, potato. veg: vegetables, sabzi, salad, dal. protein: fish, meat, eggs, paneer, tofu."),
+        x: z.number().describe("Center of this food, from the left edge of the photo, 0 to 100 percent of the photo's width."),
+        y: z.number().describe("Center of this food, from the top edge of the photo, 0 to 100 percent of the photo's height."),
+        w: z.number().describe("Width of the area this food covers, 0 to 100 percent of the photo's width."),
+        h: z.number().describe("Height of the area this food covers, 0 to 100 percent of the photo's height."),
+      }),
+    )
+    .describe("Where each food group sits in the photo, one rough area per separate pile, at most 6. Empty if dishes are mixed together or you are not sure where they are."),
 });
 
 const SYSTEM = `You look at a photo of a home meal and describe what is on the plate for a family meal-sharing app.
@@ -74,6 +85,7 @@ Most important: name the main starch on the plate and how much of it there is, i
 Also estimate portions by food group: grains in closed fists (about half a cup each), protein in palms, vegetables in open handfuls, fruit in pieces, dairy in cups.
 If the user says it is a party or buffet plate, list each separate food in items.
 The four percentages describe the food you can see and should add up to about 100.
+For spots, give a rough area for each separate pile of grain, vegetables or protein, so the app can shade it on the photo. Leave spots empty rather than guess where something is.
 Be honest about uncertainty: if you cannot tell, set confident to false rather than guessing, and rate each of starch_sure, amount_sure and shares_sure on its own. The family fixes a low-confidence answer with one tap, so a wrong answer said confidently is worse than an honest "low".
 Never mention calories, carbohydrates, blood sugar, health or advice.`;
 
@@ -177,6 +189,12 @@ Deno.serve(async (req) => {
           : [],
         starch: guess.starch,
         starchAmount: sure.amount ? Math.max(0, Math.min(6, Math.round(guess.starch_amount * 2) / 2)) : null,
+        // Rough areas to shade on the photo, only when Mado is sure of the plate's shares.
+        spots: sure.shares
+          ? guess.spots
+              .slice(0, 6)
+              .map((p) => ({ group: p.group, x: clamp(p.x), y: clamp(p.y), w: Math.max(4, clamp(p.w)), h: Math.max(4, clamp(p.h)) }))
+          : [],
         confident: guess.confident,
         sure,
       },

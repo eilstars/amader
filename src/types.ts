@@ -75,6 +75,15 @@ export interface Meal {
 }
 
 /** Rough share of the plate, in percent. */
+/** Where one food group sits on a photo: its center and size, in percent of the photo's width and height. */
+export interface Spot {
+  group: 'grain' | 'veg' | 'protein';
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
 export interface Parts {
   grain: number;
   veg: number;
@@ -105,6 +114,8 @@ export interface Guess {
   starchAmount?: number | null;
   /** Which parts of the read Mado is sure of. Missing from older servers. See src/guess.ts. */
   sure?: { starch: boolean; amount: boolean; shares: boolean };
+  /** Rough areas of each food group on the photo, in percent of its width and height, to shade on it. */
+  spots?: Spot[];
 }
 
 /** A note from one family member to another: "You're doing great, Ammi!" */
@@ -176,6 +187,9 @@ export interface Session {
 export interface Photo {
   uri: string;
   base64: string | null;
+  /** Size in pixels, so shading can be placed on the photo exactly. */
+  width?: number;
+  height?: number;
 }
 
 /** A recorded voice note waiting to be sent. */

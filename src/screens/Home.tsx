@@ -1,20 +1,20 @@
 import React, { useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, View, useWindowDimensions } from 'react-native';
+import { Image, Pressable, RefreshControl, ScrollView, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { homeToday, useStore } from '../store';
+import { useStore } from '../store';
 import { C } from '../theme';
-import { Member } from '../types';
+import { Meal, Member } from '../types';
 import { T } from '../ui';
 import { CostumeArt } from '../costumes';
 import { familyStreak } from '../game';
-import { webUrl } from '../backend';
-import { nudgeText, sendOnWhatsApp } from '../nudge';
-import { BigButton, Chip, Face, Icon, K, Mado, River, RoundTable, S, Seat, card } from '../design';
+import { sendOnWhatsApp } from '../nudge';
+import { BigButton, Chip, DayDots, Face, Icon, K, Mado, River, S, card } from '../design';
+import { MiniPlate, PlatePie } from '../plate';
 import { greeting, sameDay } from '../words';
 import { PILOT } from '../pilot';
 import { focusMembers } from '../starch';
-import { familyStep, stepDays, suggestedStep, weekReport } from '../week';
-import { GoalCard, TodayCard, WaitingCard } from './Today';
+import { familyStep, plateLine, stepDays, suggestedStep, weekReport } from '../week';
+import { WaitingCard } from './Today';
 
 /** Today's newest plate for a person, if they shared one. */
 export function todaysPlate(meals: ReturnType<typeof useStore>['meals'], id: string) {
@@ -124,46 +124,135 @@ export function ReportCard({ onOpen }: { onOpen: () => void }) {
   );
 }
 
+/** The three main meals, as tiles: what the person shared at each, or that it hasn't come yet. */
+function MealTiles({ person, onMeal }: { person: Member; onMeal: (id: string) => void }) {
+  const { meals } = useStore();
+  const today = new Date();
+  const hour = today.getHours();
+  const slots: { slot: Meal['slot']; label: string; by: number }[] = [
+    { slot: 'breakfast', label: 'Breakfast', by: 11 },
+    { slot: 'lunch', label: 'Lunch', by: 16 },
+    { slot: 'dinner', label: 'Dinner', by: 22 },
+  ];
+  return (
+    <View style={{ flexDirection: 'row', gap: 10 }}>
+      {slots.map(({ slot, label, by }) => {
+        const meal = meals.find((m) => m.memberId === person.id && m.slot === slot && sameDay(new Date(m.date), today));
+        const late = !meal && hour >= by;
+        return (
+          <Pressable
+            key={slot}
+            disabled={!meal}
+            onPress={meal ? () => onMeal(meal.id) : undefined}
+            accessibilityRole={meal ? 'button' : 'text'}
+            accessibilityLabel={`${label}: ${meal ? 'shared' : late ? 'not shared' : 'not yet'}`}
+            style={{ flex: 1, backgroundColor: meal ? C.white : 'rgba(255,255,255,0.5)', borderRadius: 22, paddingVertical: 12, alignItems: 'center', gap: 6, borderWidth: meal ? 0 : 1.5, borderColor: C.lightGreen, borderStyle: meal ? 'solid' : 'dashed' }}
+          >
+            {meal ? (
+              <MiniPlate meal={meal} size={58} />
+            ) : (
+              <View style={{ width: 58, height: 58, borderRadius: 29, alignItems: 'center', justifyContent: 'center' }}>
+                <T w="bold" size={S.small} color={C.muted}>
+                  {late ? 'Not shared' : 'Not yet'}
+                </T>
+              </View>
+            )}
+            <T w="bold" size={S.small} color={meal ? C.deep : C.muted}>
+              {label}
+            </T>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+/** The newest plate from the person looked after, Mado's line on it, and one way to answer: a heart. */
+function LatestPlate({ person, onMeal }: { person: Member; onMeal: (id: string) => void }) {
+  const store = useStore();
+  const meal = store.meals.find((m) => m.memberId === person.id && sameDay(new Date(m.date), new Date()));
+  if (!meal || !store.me) return null;
+  const hearted = meal.hearts.includes(store.me.id);
+  return (
+    <View style={[card, { backgroundColor: C.white, gap: 12 }]}>
+      <Pressable onPress={() => onMeal(meal.id)} accessibilityRole="button" style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
+        {meal.photo ? <Image source={{ uri: meal.photo }} style={{ width: 76, height: 76, borderRadius: 18 }} accessibilityLabel="The plate" /> : <MiniPlate meal={meal} size={76} />}
+        <View style={{ flex: 1, gap: 2 }}>
+          <T w="bold" size={S.small} color={C.leaf}>
+            Mado
+          </T>
+          <T w="semibold" size={S.body} style={{ lineHeight: 22 }}>
+            {plateLine(meal, person.name)}
+          </T>
+        </View>
+      </Pressable>
+      <BigButton label={hearted ? 'Heart sent' : `Send ${person.name} a heart`} icon="heart" kind={hearted ? 'line' : 'pink'} onPress={() => store.toggleHeart(meal.id)} height={56} />
+    </View>
+  );
+}
+
+/** The week so far, on one dark card that opens the Sunday report. */
+function WeekCard({ person, onOpen }: { person: Member; onOpen: () => void }) {
+  const store = useStore();
+  const r = weekReport(store.meals, person.id);
+  const step = familyStep(store.family);
+  const offer = suggestedStep(store.family);
+  const done = step ? stepDays(step, store.meals, store.ticks, person.id, r.days) : null;
+  const sunday = new Date().getDay() === 0;
+  return (
+    <Pressable onPress={onOpen} accessibilityRole="button" style={{ backgroundColor: C.deep, borderRadius: 28, padding: 20, gap: 10 }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <T w="bold" size={S.small} color={C.lightGreen}>
+          {sunday ? `${person.name}'S WEEK IS READY` : 'THIS WEEK SO FAR'}
+        </T>
+        <Icon name="next" size={20} color={C.lightGreen} />
+      </View>
+      <T w="bold" size={24} color={C.white} style={{ lineHeight: 30 }}>
+        {r.headline}
+      </T>
+      {offer ? (
+        <T w="medium" size={S.body} color={C.lightGreen}>
+          Waiting for {person.name} to say yes: {offer.title.toLowerCase()}
+        </T>
+      ) : step && done ? (
+        <View style={{ gap: 6 }}>
+          <T w="medium" size={S.body} color={C.lightGreen}>
+            {step.title} · {done.filter(Boolean).length} of 7 days
+          </T>
+          <DayDots values={done} size={20} gap={8} dark />
+        </View>
+      ) : (
+        <View style={{ alignSelf: 'flex-start', backgroundColor: C.white, borderRadius: 18, paddingHorizontal: 16, paddingVertical: 8 }}>
+          <T w="bold" size={S.body} color={C.deep}>
+            {store.picksStep ? 'Pick one step' : 'Suggest one step'}
+          </T>
+        </View>
+      )}
+    </Pressable>
+  );
+}
+
+/**
+ * Home for the person looking after the family. It leads with the person they worry about: today's meals,
+ * the newest plate and a heart to send, then the week. The rest of the family sits in a strip below.
+ */
 export default function Home({ onAdd, onMeal, onPerson, onQuest, onRecap, onReport }: { onAdd: () => void; onMeal: (id: string) => void; onPerson: (id: string) => void; onQuest: () => void; onRecap: () => void; onReport: () => void }) {
   const store = useStore();
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
   const [refreshing, setRefreshing] = useState(false);
-  const [nudged, setNudged] = useState<string | null>(null);
-  const { family, me, meals, cheers, prefs } = store;
+  const { family, me, meals, cheers } = store;
   if (!family || !me) return null;
 
-  const others = family.members.filter((m) => m.id !== me.id);
-  const people = [...others.sort((a, b) => Number(b.role === 'parent') - Number(a.role === 'parent')), me];
+  const focus = focusMembers(family.members).find((m) => m.id !== me.id);
+  const parent = focus && focus.joined ? focus : undefined;
   const joined = family.members.filter((m) => m.joined);
-  const ate = joined.filter((m) => todaysPlate(meals, m.id)).length;
-  const waiting = others.filter((m) => !m.joined);
+  const streak = familyStreak(meals, joined.map((m) => m.id));
+  const others = family.members.filter((m) => m.id !== me.id && m.id !== parent?.id);
   const today = new Date();
   const note = cheers.find((c) => c.toId === me.id && !c.mealId && today.getTime() - new Date(c.date).getTime() < 4 * 86_400_000);
   const from = note ? store.member(note.fromId) : undefined;
-  const recapDay = today.getDay() === 0 || today.getDay() === 1;
+  const mine = todaysPlate(meals, me.id);
 
-  const seat = (m: Member): Seat => {
-    const meal = todaysPlate(meals, m.id);
-    const mine = m.id === me.id;
-    if (meal) return { member: m, meal, label: mine ? 'You' : m.name, heart: meal.hearts.length > 0, onPress: () => onMeal(meal.id), onFace: () => onPerson(m.id) };
-    if (mine) return { member: m, label: 'You', empty: <Icon name="camera" size={26} color={C.leaf} />, onPress: onAdd, onFace: () => onPerson(m.id) };
-    if (!m.joined)
-      return { member: m, dim: true, empty: <T w="bold" size={S.small} color={C.leaf}>Invite</T>, onPress: () => sendOnWhatsApp(store.inviteFor(m.name)), onFace: () => onPerson(m.id) };
-    return {
-      member: m,
-      dim: true,
-      label: nudged === m.id ? 'Nudged' : m.name,
-      empty: <Icon name="heart" size={22} color={C.heart} fill={nudged === m.id ? C.heart : 'none'} />,
-      onPress: () => {
-        setNudged(m.id);
-        if (!homeToday(prefs)) sendOnWhatsApp(nudgeText(m.name, todaysPlate(meals, me.id) ? 'ask' : 'together', webUrl ?? ''));
-      },
-      onFace: () => onPerson(m.id),
-    };
-  };
-
-  const size = Math.min(width - 40, 340);
   return (
     <ScrollView
       style={{ flex: 1 }}
@@ -180,42 +269,24 @@ export default function Home({ onAdd, onMeal, onPerson, onQuest, onRecap, onRepo
         />
       }
     >
-      {PILOT ? (
-        <View style={{ backgroundColor: C.mint, borderBottomLeftRadius: 28, borderBottomRightRadius: 28, paddingTop: insets.top + 14, paddingHorizontal: 16, paddingBottom: 16, gap: 10 }}>
-          <WaitingCard />
-          <TodayCard onMeal={onMeal} />
+      <View style={{ backgroundColor: C.mint, borderBottomLeftRadius: 32, borderBottomRightRadius: 32, paddingTop: insets.top + 16, paddingHorizontal: 20, paddingBottom: 20, gap: 14 }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+          <View style={{ flex: 1 }}>
+            <T w="medium" size={S.small} color={C.deep}>
+              {greeting()}, {me.name}
+            </T>
+            <T w="bold" size={S.display} style={{ lineHeight: 38 }} numberOfLines={1}>
+              {parent ? `${parent.name} today` : 'Your table'}
+            </T>
+          </View>
+          {streak > 1 ? <Chip text={`${streak} days in a row`} icon="check" /> : null}
         </View>
-      ) : (
-        <QuestHeader onOpen={onQuest} />
-      )}
-      <View style={{ paddingHorizontal: 20, paddingTop: 20 }}>
-        <T w="medium" size={S.small} color={C.muted}>
-          {greeting()}, {me.name}
-        </T>
-        <T w="bold" size={S.display} style={{ lineHeight: 36 }}>
-          {waiting.length === others.length && others.length ? 'Your table is set' : 'Who has eaten today?'}
-        </T>
-      </View>
-      <View style={{ marginTop: 14 }}>
-        <RoundTable
-          size={size}
-          seats={people.map(seat)}
-          center={
-            <>
-              <T w="bold" size={S.display} color={C.deep} style={{ lineHeight: 34 }}>
-                {joined.length < family.members.length ? `${joined.length} of ${family.members.length}` : `${ate} of ${joined.length}`}
-              </T>
-              <T w="medium" size={S.small} color={C.muted}>
-                {joined.length < family.members.length ? 'at the table' : 'ate today'}
-              </T>
-            </>
-          }
-        />
+        <WaitingCard />
+        {parent ? <MealTiles person={parent} onMeal={onMeal} /> : null}
       </View>
 
-      <View style={{ paddingHorizontal: 20, gap: 12, marginTop: 16 }}>
-        <ReportCard onOpen={onReport} />
-        <GoalCard onOpen={onReport} />
+      <View style={{ paddingHorizontal: 20, gap: 14, marginTop: 18 }}>
+        {parent ? <LatestPlate person={parent} onMeal={onMeal} /> : null}
         {note && from ? (
           <View style={{ backgroundColor: C.pinkSoft, borderRadius: 20, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <Face member={from} size={30} ring={C.pinkSoft} />
@@ -224,16 +295,40 @@ export default function Home({ onAdd, onMeal, onPerson, onQuest, onRecap, onRepo
             </T>
           </View>
         ) : null}
+        {parent ? <WeekCard person={parent} onOpen={onReport} /> : null}
 
-        {recapDay && store.questLive && !PILOT ? (
-          <Pressable onPress={onRecap} accessibilityRole="button" style={[card, { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: K.white }]}>
-            <Mado width={40} mood="happy" />
-            <T w="bold" size={S.body} style={{ flex: 1 }}>
-              Your family's week is ready
-            </T>
-            <Icon name="next" size={20} color={C.muted} />
-          </Pressable>
-        ) : null}
+        <T w="bold" size={S.small} color={C.muted} style={{ letterSpacing: 0.5, marginTop: 4 }}>
+          THE FAMILY TODAY
+        </T>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14 }}>
+          {[me, ...others].map((m) => {
+            const meal = todaysPlate(meals, m.id);
+            const you = m.id === me.id;
+            return (
+              <Pressable
+                key={m.id}
+                onPress={meal ? () => onMeal(meal.id) : you ? onAdd : !m.joined ? () => sendOnWhatsApp(store.inviteFor(m.name)) : () => onPerson(m.id)}
+                accessibilityRole="button"
+                style={{ width: 72, alignItems: 'center', gap: 4, opacity: m.joined || you ? 1 : 0.6 }}
+              >
+                {meal ? (
+                  <MiniPlate meal={meal} size={60} />
+                ) : (
+                  <View style={{ width: 58, height: 58, borderRadius: 29, borderWidth: 2, borderStyle: 'dashed', borderColor: C.lightGreen, alignItems: 'center', justifyContent: 'center' }}>
+                    {you ? <Icon name="camera" size={22} color={C.leaf} /> : <Face member={m} size={30} ring={C.rice} />}
+                  </View>
+                )}
+                <T w="bold" size={S.small} numberOfLines={1}>
+                  {you ? 'You' : m.name}
+                </T>
+                <T size={12} color={C.muted}>
+                  {meal ? 'Shared' : you ? 'Snap yours' : m.joined ? 'Not yet' : 'Invite'}
+                </T>
+              </Pressable>
+            );
+          })}
+        </View>
+        {!mine ? <BigButton label="Snap my plate too" icon="camera" kind="line" onPress={onAdd} /> : null}
       </View>
     </ScrollView>
   );

@@ -7,6 +7,120 @@ import { BigButton, DayDots, Face, Icon, K, Mado, Page, S, card } from '../desig
 import { focusMembers } from '../starch';
 import { LEVER_WORD, StepId, familyStep, reportText, stepById, stepDays, suggestedStep, weekReport } from '../week';
 import { sendOnWhatsApp } from '../nudge';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { GROUP, MadoSays, PlatePie } from '../plate';
+import { familyStreak } from '../game';
+import { Meal } from '../types';
+
+const NO_PARTS = { grain: 0, veg: 0, protein: 0, other: 100 };
+
+/**
+ * The week told as four short cards, one fact each, tap to go on. It ends on the step for next week, so
+ * the story always leads somewhere: the parent picks, everyone else suggests.
+ */
+function Story({ name, you, plates, streak, r, before, step, done, onDone, onClose }: {
+  name: string; you: boolean; plates: Meal[]; streak: number; r: ReturnType<typeof weekReport>; before: ReturnType<typeof weekReport>;
+  step: ReturnType<typeof familyStep>; done: number[] | null; onDone: () => void; onClose: () => void;
+}) {
+  const insets = useSafeAreaInsets();
+  const [i, setI] = useState(0);
+  const who = you ? 'You' : name;
+  const cards: { kicker: string; big: string; line: string; body?: React.ReactNode }[] = [
+    {
+      kicker: 'THIS WEEK',
+      big: String(r.plates),
+      line: `${r.plates === 1 ? 'plate' : 'plates'} ${who.toLowerCase() === 'you' ? 'you' : name} shared`,
+      body: streak > 1 ? <T w="bold" size={S.title} color={C.lightGreen} center>{streak} days in a row as a family</T> : null,
+    },
+    {
+      kicker: 'WHAT THE PLATES LOOKED LIKE',
+      big: '',
+      line: r.headline,
+      body: (
+        <View style={{ gap: 14 }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10 }}>
+            {plates.slice(0, 15).map((m) => (
+              <PlatePie key={m.id} parts={m.parts ?? NO_PARTS} size={56} ring="rgba(255,255,255,0.85)" />
+            ))}
+          </View>
+          <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 14 }}>
+            {(['grain', 'veg', 'protein'] as const).map((g) => (
+              <View key={g} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: GROUP[g].color }} />
+                <T w="semibold" size={S.small} color={C.white}>
+                  {g === 'grain' ? r.grain.charAt(0).toUpperCase() + r.grain.slice(1) : GROUP[g].label}
+                </T>
+              </View>
+            ))}
+          </View>
+        </View>
+      ),
+    },
+    {
+      kicker: 'VEGETABLES',
+      big: `${r.veg} of ${r.plates}`,
+      line: 'plates had vegetables on them',
+      body: before.plates ? <T w="bold" size={S.title} color={C.lightGreen} center>Last week: {before.veg} of {before.plates}</T> : null,
+    },
+    step && done
+      ? {
+          kicker: "THIS WEEK'S STEP",
+          big: `${done.filter(Boolean).length} of 7`,
+          line: `days of ${step.title.toLowerCase()}`,
+          body: <View style={{ alignItems: 'center' }}><DayDots values={done} size={26} gap={10} dark /></View>,
+        }
+      : {
+          kicker: 'LUNCH',
+          big: `${r.lunchDays} of 7`,
+          line: 'days with lunch shared',
+        },
+  ];
+  const c = cards[i];
+  const next = () => (i + 1 < cards.length ? setI(i + 1) : onDone());
+  return (
+    <View style={{ flex: 1, backgroundColor: C.deep, paddingTop: insets.top + 10, paddingBottom: insets.bottom + 20, paddingHorizontal: 22 }}>
+      <View style={{ flexDirection: 'row', gap: 6 }}>
+        {cards.map((_, k) => (
+          <View key={k} style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: k <= i ? C.white : 'rgba(255,255,255,0.25)' }} />
+        ))}
+      </View>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 12 }}>
+        <T w="bold" size={S.body} color={C.lightGreen}>
+          {you ? 'Your week' : `${name}'s week`}
+        </T>
+        <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" hitSlop={10}>
+          <Icon name="close" size={26} color={C.white} />
+        </Pressable>
+      </View>
+      <Pressable onPress={next} accessibilityRole="button" accessibilityLabel={`${c.big} ${c.line}. Tap to go on`} style={{ flex: 1, justifyContent: 'center', gap: 18 }}>
+        <T w="bold" size={S.small} color={C.lightGreen} center style={{ letterSpacing: 1 }}>
+          {c.kicker}
+        </T>
+        {c.big ? (
+          <T w="bold" size={84} color={C.white} center style={{ lineHeight: 92 }}>
+            {c.big}
+          </T>
+        ) : null}
+        <T w="bold" size={c.big ? 26 : 30} color={C.white} center style={{ lineHeight: c.big ? 32 : 38 }}>
+          {c.line}
+        </T>
+        {c.body}
+      </Pressable>
+      {i === cards.length - 1 ? (
+        <BigButton label="Next week: one step" icon="next" kind="mint" onPress={onDone} height={68} />
+      ) : (
+        <View style={{ gap: 12 }}>
+          <MadoSays text="Tap to see the next one" size={52} />
+          <Pressable onPress={onDone} accessibilityRole="button" hitSlop={8}>
+            <T w="bold" size={S.body} color={C.lightGreen} center style={{ textDecorationLine: 'underline' }}>
+              Skip to the step
+            </T>
+          </Pressable>
+        </View>
+      )}
+    </View>
+  );
+}
 
 const DAY = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 const short = (d: Date) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
@@ -51,6 +165,7 @@ export default function SundayReport({ onBack }: { onBack: () => void }) {
   const current = familyStep(family);
   const [pick, setPick] = useState<StepId | null>(null);
   const [sent, setSent] = useState(false);
+  const [told, setTold] = useState(false);
   const waiting = suggestedStep(family);
   const parentName = family?.members.find((m) => m.role === 'parent' && m.joined)?.name ?? 'They';
   const person = people.find((p) => p.id === who) ?? people[0];
@@ -68,6 +183,12 @@ export default function SundayReport({ onBack }: { onBack: () => void }) {
   // The options that fit this week, plus the current step so the family can keep it.
   const options: StepId[] = [...new Set<StepId>([...r.options, ...(waiting ? [waiting.id] : []), ...(current ? [current.id] : [])])];
   const vs = (now: number, then: number) => (before.plates ? `last week ${then}` : undefined);
+
+  const weekPlates = meals.filter((m) => m.memberId === person.id && new Date(m.date) >= r.days[0]).sort((x, y) => (x.date < y.date ? -1 : 1));
+  if (!told && r.plates > 0) {
+    const joined = family.members.filter((m) => m.joined).map((m) => m.id);
+    return <Story name={person.name} you={person.id === meId} plates={weekPlates} streak={familyStreak(meals, joined)} r={r} before={before} step={current} done={done} onDone={() => setTold(true)} onClose={onBack} />;
+  }
 
   return (
     <Page title={person.id === meId ? 'Your week' : `${person.name}'s week`} sub={range} onBack={onBack}>
@@ -154,7 +275,7 @@ export default function SundayReport({ onBack }: { onBack: () => void }) {
         ) : null}
 
         <T w="bold" size={S.title} style={{ marginTop: 6 }}>
-          {current ? 'Next week, one step' : 'Pick one step for this week'}
+          {store.picksStep ? (current ? 'Next week, one step' : 'Pick one step for this week') : `Suggest one step for ${parentName}`}
         </T>
         <T size={S.body} color={C.muted} style={{ marginTop: -8 }}>
           One change the whole family does together. Just one.
