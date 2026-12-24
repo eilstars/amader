@@ -15,9 +15,13 @@ import { z } from "npm:zod";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { zodOutputFormat } from "npm:@anthropic-ai/sdk/helpers/zod";
 
-// Opus gives the best read of mixed South Asian plates. If cost matters more than
-// accuracy, "claude-haiku-5-5" is far cheaper per photo. Change it here.
-const MODEL = "claude-opus-5-5";
+// Which Claude model reads the photos. Pick it with the photo check (tools/photo-check.mjs):
+// run the same labelled plates with each model and keep the cheapest one that passes the ship bar.
+//   supabase secrets set RECOGNIZE_MODEL=claude-haiku-5-5
+// Allowed values are listed below so a typo in the secret can't send photos to an unknown model.
+const MODELS = ["claude-opus-5-5", "claude-opus-5-6", "claude-sonnet-5-6", "claude-haiku-5-5"] as const;
+const chosen = Deno.env.get("RECOGNIZE_MODEL") ?? "";
+const MODEL: string = (MODELS as readonly string[]).includes(chosen) ? chosen : "claude-opus-5-5";
 
 const DAILY_LIMIT = 30;
 // A hard ceiling on photos read per day across everyone, so the bill has a known maximum
@@ -58,6 +62,9 @@ const Guess = z.object({
     .number()
     .describe("How much of that starch is on the plate. For Rice, Noodles, Potato and Other: cupped handfuls, where one cupped handful of cooked rice is about half a cup. For Roti: whole pieces. For Bread: slices. Use halves (0.5, 1, 1.5 ... 6). For starch mixed into a dish like biryani, count only the rice part."),
   confident: z.boolean().describe("False if the photo is too dark, blurry or far away to judge."),
+  starch_sure: z.enum(["high", "medium", "low"]).describe("How sure you are about which starch it is. low if it could easily be another starch, is hidden under curry, or you can't see it."),
+  amount_sure: z.enum(["high", "medium", "low"]).describe("How sure you are about starch_amount. low if the plate is cut off, piled up, in a bowl you can't see into, or has nothing to judge size by."),
+  shares_sure: z.enum(["high", "medium", "low"]).describe("How sure you are about the four percentages. low if dishes are mixed together, stacked, or partly out of the photo."),
 });
 
 const SYSTEM = `You look at a photo of a home meal and describe what is on the plate for a family meal-sharing app.
@@ -67,7 +74,7 @@ Most important: name the main starch on the plate and how much of it there is, i
 Also estimate portions by food group: grains in closed fists (about half a cup each), protein in palms, vegetables in open handfuls, fruit in pieces, dairy in cups.
 If the user says it is a party or buffet plate, list each separate food in items.
 The four percentages describe the food you can see and should add up to about 100.
-Be honest about uncertainty: if you cannot tell, set confident to false rather than guessing.
+Be honest about uncertainty: if you cannot tell, set confident to false rather than guessing, and rate each of starch_sure, amount_sure and shares_sure on its own. The family fixes a low-confidence answer with one tap, so a wrong answer said confidently is worse than an honest "low".
 Never mention calories, carbohydrates, blood sugar, health or advice.`;
 
 Deno.serve(async (req) => {
@@ -107,9 +114,11 @@ Deno.serve(async (req) => {
     const measure = plain(unit, "handfuls");
 
     const client = new Anthropic(); // reads ANTHROPIC_API_KEY from the function's secrets
-    const response = await client.messages.parse({
+    let response;
+    try {
+      response = await client.messages.parse({
       model: MODEL,
-      max_tokens: 2000,
+      max_tokens: 4000,
       system: SYSTEM,
       output_config: { effort: "low", format: zodOutputFormat(Guess) },
       messages: [
@@ -124,11 +133,25 @@ Deno.serve(async (req) => {
           ],
         },
       ],
-    });
+      });
+    } catch (error) {
+      // A reply that didn't fit the shape is treated as "could not tell", never as a crash.
+      if (error instanceof SyntaxError) return json({ guess: null });
+      throw error;
+    }
 
-    // The model can decline a photo. Treat that the same as "could not tell".
-    const guess = response.stop_reason === "refusal" ? null : response.parsed_output;
+    // What one photo cost, added to a daily total per model with no person or family in it,
+    // so the AI bill per family can be watched (see ai_costs in schema.sql). A failed note is ignored.
+    await admin.rpc("note_ai_cost", { p_model: MODEL, p_in: response.usage.input_tokens ?? 0, p_out: response.usage.output_tokens ?? 0 });
+
+    // The model can decline a photo, or fail to fill the shape. Both mean "could not tell".
+    const guess = response.stop_reason === "end_turn" ? response.parsed_output : null;
     if (!guess || !guess.is_food) return json({ guess: null });
+    const sure = {
+      starch: guess.confident && guess.starch_sure !== "low",
+      amount: guess.confident && guess.amount_sure !== "low",
+      shares: guess.confident && guess.shares_sure !== "low",
+    };
 
     const clamp = (n: number) => Math.max(0, Math.min(100, Math.round(n)));
     return json({
@@ -153,8 +176,9 @@ Deno.serve(async (req) => {
               .slice(0, 10)
           : [],
         starch: guess.starch,
-        starchAmount: guess.confident ? Math.max(0, Math.min(6, Math.round(guess.starch_amount * 2) / 2)) : null,
+        starchAmount: sure.amount ? Math.max(0, Math.min(6, Math.round(guess.starch_amount * 2) / 2)) : null,
         confident: guess.confident,
+        sure,
       },
     });
   } catch (error) {

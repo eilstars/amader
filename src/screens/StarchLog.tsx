@@ -27,6 +27,7 @@ import { Guess, Photo, Slot } from '../types';
 import { T } from '../ui';
 import { slotAt } from '../words';
 import StarchHelp from './StarchHelp';
+import { pickFromGuess } from '../guess';
 
 const SLOTS: Slot[] = ['breakfast', 'lunch', 'dinner', 'snack'];
 const SLOT_ICON: Record<string, IconName> = { breakfast: 'sun', lunch: 'sun', dinner: 'moon', snack: 'cup' };
@@ -94,10 +95,11 @@ export default function StarchLog({ onClose, onPath }: { onClose: () => void; on
       .recognize(at, { justAgreed })
       .then((found) => {
         setGuess(found);
-        const id = starchOf(found?.starch ?? null);
-        if (found && id && !touched.current) {
-          setStarch(id);
-          if (found.starchAmount !== null && found.starchAmount !== undefined) setAmount(clampAmount(found.starchAmount));
+        // Only what Mado is sure of is filled in. Anything else is left for the person to tap.
+        const pick = pickFromGuess(found);
+        if (found && pick.starch && !touched.current) {
+          setStarch(pick.starch);
+          setAmount(pick.amount ?? usualFor(meals, meId, pick.starch));
           store.logEvent('photo_guess');
         }
       })
@@ -132,6 +134,7 @@ export default function StarchLog({ onClose, onPath }: { onClose: () => void; on
     setBusy(true);
     setNote(null);
     const before = pathProgress(meals, meId, state).week[6];
+    const picked = guess ? pickFromGuess(guess) : null;
     try {
       const meal = await store.addMeal({
         slot,
@@ -141,10 +144,10 @@ export default function StarchLog({ onClose, onPath }: { onClose: () => void; on
         grain: starchById(starch).name,
         starchAmount: starch === 'none' ? 0 : amount,
         vegFirst: askVeg ? vegFirst : null,
-        chosenBy: guess?.starch && !touched.current ? 'guess' : 'tap',
+        chosenBy: picked?.starch && picked.amount !== null && !touched.current ? 'guess' : 'tap',
       });
-      const guessed = starchOf(guess?.starch ?? null);
-      if (guessed && (guessed !== starch || (guess?.starchAmount ?? null) !== amount)) store.logEvent('photo_fixed');
+      // A "fix" is the person changing something Mado was sure of. Filling in what Mado asked about is not a fix.
+      if (picked?.starch && (picked.starch !== starch || (picked.amount !== null && picked.amount !== amount))) store.logEvent('photo_fixed');
       const after = pathProgress([meal, ...meals], meId, state).week[6];
       setSaved({ grains: GRAINS.meal + (before !== 'yes' && after === 'yes' && stop !== 'usual' ? GRAINS.dayAtStep : 0) });
     } catch {
@@ -156,7 +159,19 @@ export default function StarchLog({ onClose, onPath }: { onClose: () => void; on
 
   if (saved) return <Saved grains={saved.grains} others={others} onPath={onPath} onClose={onClose} />;
 
-  const fixable = !!guess?.starch;
+  const pick = guess ? pickFromGuess(guess) : null;
+  // After a photo was read (or failed), Mado always says something: its guess, or what to tap.
+  const madoSays = looking
+    ? t('madoLooking')
+    : !photo || store.prefs.guessOn !== true && !store.session?.demo
+      ? ''
+      : !pick || pick.unsure === 'all'
+        ? t('madoUnsure')
+        : pick.unsure === 'starch'
+          ? t('madoWhichStarch')
+          : pick.unsure === 'amount'
+            ? t('madoHowMuch')
+            : t('madoGuess');
   return (
     <View style={{ flex: 1, backgroundColor: C.rice }}>
       <ScrollView contentContainerStyle={{ paddingTop: insets.top + 10, paddingHorizontal: 16, paddingBottom: insets.bottom + 120, gap: 14 }}>
@@ -190,11 +205,11 @@ export default function StarchLog({ onClose, onPath }: { onClose: () => void; on
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12 }}>
               {looking ? <ActivityIndicator color={C.leaf} /> : <Mado width={52} mood="happy" />}
               <T w="bold" size={S.body} style={{ flex: 1 }}>
-                {looking ? t('madoLooking') : fixable ? t('madoGuess') : ''}
+                {madoSays}
               </T>
               <RoundIcon name="close" onPress={() => { setPhoto(null); setGuess(null); }} label={t('noPhoto')} bg={C.soft} />
             </View>
-            {guess?.parts && !looking ? <PlateSplit parts={guess.parts} /> : null}
+            {guess?.parts && pick?.split && !looking ? <PlateSplit parts={guess.parts} /> : null}
           </View>
         ) : null}
         {/* The first photo asks before anything leaves the phone for the AI. Until then, and after a no, nothing is sent. */}
@@ -330,7 +345,7 @@ export default function StarchLog({ onClose, onPath }: { onClose: () => void; on
       </ScrollView>
 
       <View style={{ position: 'absolute', left: 16, right: 16, bottom: insets.bottom + 16 }}>
-        <BigButton label={busy ? t('sharing') : fixable && !touched.current ? t('looksRight') : t('share')} icon="check" onPress={share} disabled={busy || !me} height={64} />
+        <BigButton label={busy ? t('sharing') : pick && pick.unsure === null && !touched.current ? t('looksRight') : t('share')} icon="check" onPress={share} disabled={busy || !me} height={64} />
       </View>
 
       <Sheet visible={help} onClose={() => setHelp(false)} height="92%">

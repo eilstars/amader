@@ -203,6 +203,7 @@ Drafts for a lawyer to review are in `legal/`. `python3 scripts/build-legal.py` 
 | Family code | Supabase only. Invite links carry it after a `#`, which browsers do not send to the web host or to link previews | |
 | Starch, amount, veg first, path step | Your Supabase project. The family sees them like meals | When a meal is shared or a step is picked |
 | Usage records (app opened, photo guess made or fixed, help opened) | Your Supabase project, `events` table. Phones can add their own but never read any. Only the dashboard's `pilot_metrics` reads them, labelled by a folder id, not the joinable code | Once a day on open, and on those taps |
+| AI cost totals | Your Supabase project, `ai_costs` table: per day and model, the number of photos read and tokens used. No person, family or photo in it. Phones can neither read nor add to it | On every photo read |
 | "New phone?" links | Supabase `rejoin_tokens`, random from the secure generator, one use, one day. Shared by the person who made it | When someone taps "New phone?" |
 | Family notifications | Expo's push service, then Apple or Google. Only a first name and the meal time: never what was eaten, a note's words or a photo | When someone shares a meal or sends a note, if notifications are on |
 | Language | Only on the phone | |

@@ -103,6 +103,8 @@ export interface Guess {
   starch?: string | null;
   /** How much of it, in that starch's measure (handfuls, pieces or slices), in halves. Null when unsure. */
   starchAmount?: number | null;
+  /** Which parts of the read Mado is sure of. Missing from older servers. See src/guess.ts. */
+  sure?: { starch: boolean; amount: boolean; shares: boolean };
 }
 
 /** A note from one family member to another: "You're doing great, Ammi!" */

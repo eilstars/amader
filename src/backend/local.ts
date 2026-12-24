@@ -166,7 +166,7 @@ export const localBackend: Backend & { seedDemo(): Promise<Session>; clear(): Pr
         sample: true,
       };
     }
-    return { dish: 'Chicken curry with rice', starch: 'Rice', starchAmount: 2.5, parts: { grain: 58, veg: 12, protein: 25, other: 5 }, amount: 2.5, protein: 1, veg: 0.5, dishes: [{ name: 'Rice', kind: 'base', amount: 2.5 }, { name: 'Chicken curry', kind: 'main', amount: 1 }, { name: 'Cucumber and tomato', kind: 'side', amount: 0.5 }], sample: true };
+    return { dish: 'Chicken curry with rice', starch: 'Rice', starchAmount: 2.5, parts: { grain: 58, veg: 12, protein: 25, other: 5 }, amount: 2.5, protein: 1, veg: 0.5, dishes: [{ name: 'Rice', kind: 'base', amount: 2.5 }, { name: 'Chicken curry', kind: 'main', amount: 1 }, { name: 'Cucumber and tomato', kind: 'side', amount: 0.5 }], sure: { starch: true, amount: true, shares: true }, sample: true };
   },
 
   async setHeart(mealId, memberId, on) {

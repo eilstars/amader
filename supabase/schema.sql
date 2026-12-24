@@ -180,6 +180,32 @@ create table if not exists public.recognitions (
 create index if not exists recognitions_user on public.recognitions (user_id, at);
 alter table public.recognitions enable row level security;
 
+-- What reading photos costs, as one row per day and model. No person, family or photo in it:
+-- just counts, so the AI bill per family can be checked against the $1 a month target.
+--   select day, model, photos, input_tokens, output_tokens from ai_costs order by day desc;
+create table if not exists public.ai_costs (
+  day date not null default current_date,
+  model text not null,
+  photos integer not null default 0,
+  input_tokens bigint not null default 0,
+  output_tokens bigint not null default 0,
+  primary key (day, model)
+);
+alter table public.ai_costs enable row level security;
+revoke all on public.ai_costs from anon, authenticated;
+
+create or replace function public.note_ai_cost(p_model text, p_in integer, p_out integer)
+returns void language sql security definer set search_path = public as $$
+  insert into public.ai_costs (day, model, photos, input_tokens, output_tokens)
+  values (current_date, left(p_model, 40), 1, greatest(p_in, 0), greatest(p_out, 0))
+  on conflict (day, model) do update
+    set photos = ai_costs.photos + 1,
+        input_tokens = ai_costs.input_tokens + excluded.input_tokens,
+        output_tokens = ai_costs.output_tokens + excluded.output_tokens;
+$$;
+revoke all on function public.note_ai_cost(text, integer, integer) from public, anon, authenticated;
+grant execute on function public.note_ai_cost(text, integer, integer) to service_role;
+
 -- "Help improve Amader". Off by default. A row is only written for a person who turned it on,
 -- one row per meal: what the app guessed and what the person said it really was.
 -- The photo itself is not copied. The row points at the family's own photo and is removed with
