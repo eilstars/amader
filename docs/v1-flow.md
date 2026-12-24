@@ -54,3 +54,10 @@ after (the parent) shares plates. Every screen should answer "what do I do next?
 - **Thin week.** Under 3 plates, the Sunday report says "Just 2 plates this week, not enough to see a pattern" and skips the pattern cards.
 - **Sibling joins a table the parent already sits at.** They get "You're at Ammi's table": who is here, what they'll see, the step running now, "Ammi picks, you can suggest", and alerts on. Not the invite screen.
 - **New phone.** The first screen has "Had Amader on another phone?", which explains the new-phone link. Joining again with the same name as someone already at the table is refused by the server (`SAME_NAME`), so meals are never split across two seats, and the join screen points to the link.
+
+## Languages and your data (round 6)
+
+- The parent's screens are in Bangla and Hindi: home, plate screen, step card, their own Sunday story, and the step choice. After their story, the parent goes straight to a simple step choice, with no table of numbers to read.
+- Mado writes the dish name in the parent's language on their plate screen (`dish_local`). The family keeps the English name, so siblings can read it.
+- Caregiver screens and the caregiver's full report stay in English for now: adult children read English. Translating them is the next language step.
+- Settings > Download my data saves a JSON file with your own meals, notes sent or received, step ticks, and who is at the table. It uses names, never ids or the family code. Photos come as links that work for an hour.

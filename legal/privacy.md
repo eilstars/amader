@@ -135,7 +135,7 @@ We may also share information if the law requires it, to protect someone's safet
 - **Turn off photo reading or learning examples:** Me, Photos.
 - **Get a copy or ask a question:** email [eiliyahsa@gmail.com](mailto:eiliyahsa@gmail.com). Because Amader has no accounts, we will ask for your family code and name to find your information, and may ask you to confirm from the app.
 
-Depending on where you live, you may have rights to access, correct, delete or get a copy of your information, to withdraw consent, and to appeal if we say no. We honour these requests for everyone, wherever they live. If we turn down a request you may appeal by replying to our answer; if you are still unhappy you may contact your state attorney general.
+Depending on where you live, you may have rights to access, correct, delete or get a copy of your information, to withdraw consent, and to appeal if we say no. We honour these requests for everyone, wherever they live. You can get a copy of your own meals, notes and step ticks yourself at any time: in the app, open Settings and tap "Download my data". If we turn down a request you may appeal by replying to our answer; if you are still unhappy you may contact your state attorney general.
 
 We will not treat you differently for using these rights.
 

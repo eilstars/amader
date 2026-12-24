@@ -33,9 +33,19 @@ const cors = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
+// The languages the app offers (src/i18n.ts). Only these names reach the model, so the request can't carry other text.
+const LANGUAGE: Record<string, string> = {
+  en: "English", bn: "Bengali", hi: "Hindi", ur: "Urdu", pa: "Punjabi", gu: "Gujarati", ta: "Tamil", te: "Telugu", mr: "Marathi",
+  ne: "Nepali", si: "Sinhala", es: "Spanish", pt: "Portuguese", fr: "French", ht: "Haitian Creole", vi: "Vietnamese", tl: "Tagalog",
+  zh: "Simplified Chinese", "zh-Hant": "Traditional Chinese", ko: "Korean", ja: "Japanese", th: "Thai", id: "Indonesian", ar: "Arabic",
+  fa: "Persian", he: "Hebrew", tr: "Turkish", ru: "Russian", uk: "Ukrainian", pl: "Polish", el: "Greek", it: "Italian", de: "German",
+  sw: "Swahili", am: "Amharic", so: "Somali", yo: "Yoruba",
+};
+
 const Guess = z.object({
   is_food: z.boolean().describe("False if the photo does not show food or a drink."),
   dish: z.string().describe('Short everyday name of the meal, like "Chicken biryani" or "Dal, rice and sabzi". Empty if unsure.'),
+  dish_local: z.string().describe("The same dish name in the language the person reads, as a family would say it at home. Same as dish when that language is English. Empty if unsure."),
   grain_percent: z.number().describe("Share of the food that is rice, roti, bread, noodles or other grains, 0 to 100."),
   veg_percent: z.number().describe("Share that is vegetables, dal, beans or salad, 0 to 100."),
   protein_percent: z.number().describe("Share that is fish, meat, eggs, paneer or tofu, 0 to 100."),
@@ -115,7 +125,8 @@ Deno.serve(async (req) => {
     const noted = await admin.from("recognitions").insert({ user_id: user.id });
     if (noted.error) return json({ error: "Something went wrong." }, 500);
 
-    const { image, goal_food, unit, party } = await req.json();
+    const { image, goal_food, unit, party, lang } = await req.json();
+    const language = (typeof lang === "string" && LANGUAGE[lang]) || "English";
     if (typeof image !== "string" || image.length < 100) return json({ error: "No photo was sent." }, 400);
     // About 3 MB of photo. The app shrinks photos well below this before sending.
     if (image.length > 4_200_000) return json({ error: "That photo is too large." }, 413);
@@ -140,7 +151,7 @@ Deno.serve(async (req) => {
             { type: "image", source: { type: "base64", media_type: "image/jpeg", data: image } },
             {
               type: "text",
-              text: `The family's main grain is ${food}, counted in ${measure}. ${party === true ? "This is a buffet or party plate. " : ""}What is on this plate?`,
+              text: `The family's main grain is ${food}, counted in ${measure}. ${party === true ? "This is a buffet or party plate. " : ""}The person reads ${language}. What is on this plate?`,
             },
           ],
         },
@@ -169,6 +180,7 @@ Deno.serve(async (req) => {
     return json({
       guess: {
         dish: guess.dish.trim().slice(0, 60),
+        dish_local: (guess.dish_local || guess.dish).trim().slice(0, 60),
         parts: {
           grain: clamp(guess.grain_percent),
           veg: clamp(guess.veg_percent),

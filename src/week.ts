@@ -117,6 +117,8 @@ export interface WeekReport {
   grain: string;
   /** The one thing the report leads with. */
   headline: string;
+  /** The same headline as a translation key and its numbers, for languages other than English. */
+  head: { key: 'wkNone' | 'wkThin' | 'wkNoLunch' | 'wkStarchy' | 'wkVeg' | 'wkGood'; vars: Record<string, string | number> };
   /** The step the report suggests for next week: the first of `options`. */
   suggest: StepId;
   /**
@@ -160,6 +162,13 @@ export function weekReport(meals: Meal[], memberId: string, end = new Date(), ba
   const suggest = options[0];
 
   let headline: string;
+  const head: WeekReport['head'] =
+    plates === 0 ? { key: 'wkNone', vars: {} }
+    : plates < THIN_WEEK ? { key: 'wkThin', vars: { n: plates } }
+    : noLunchDays >= 4 ? { key: 'wkNoLunch', vars: { a: noLunchDays, b: sharedDays } }
+    : starchy * 2 >= plates ? { key: 'wkStarchy', vars: { a: starchy, n: plates, grain } }
+    : veg * 2 < plates ? { key: 'wkVeg', vars: { a: veg, n: plates } }
+    : { key: 'wkGood', vars: { a: veg, n: plates } };
   if (plates === 0) headline = 'No plates shared this week';
   else if (plates < THIN_WEEK) headline = `Just ${plates} ${plates === 1 ? 'plate' : 'plates'} this week, not enough to see a pattern`;
   else if (noLunchDays >= 4) headline = `No lunch on ${noLunchDays} of ${sharedDays} days`;
@@ -167,7 +176,7 @@ export function weekReport(meals: Meal[], memberId: string, end = new Date(), ba
   else if (veg * 2 < plates) headline = `Vegetables on ${veg} of ${plates} plates`;
   else headline = `A good week: ${veg} of ${plates} plates had vegetables`;
   const also = plates < THIN_WEEK ? null : !headline.startsWith('No lunch') && noLunchDays >= 2 ? `No lunch shared on ${noLunchDays} days` : !headline.startsWith('Vegetables') && plates && veg * 2 < plates ? `Vegetables on ${veg} of ${plates} plates` : null;
-  return { days, plates, starchy, veg, lunchDays, noLunchDays, dots, grain, headline, suggest, options, also };
+  return { days, plates, starchy, veg, lunchDays, noLunchDays, dots, grain, headline, head, suggest, options, also };
 }
 
 /**

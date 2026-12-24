@@ -124,6 +124,39 @@ export function makeSupabaseBackend(url: string, anonKey: string): Backend {
     return data.folder as string;
   }
 
+  /** Rows from the meals table, with fresh photo and voice links. */
+  async function mealsFrom(rows: MealRow[]): Promise<Meal[]> {
+    await Promise.all([
+      sign(rows.filter((m) => m.photo_url).map((m) => pathOf(m.photo_url as string))),
+      sign(rows.filter((m) => m.voice_url).map((m) => pathOf(m.voice_url as string)), VOICE),
+    ]);
+    return rows.map((m) => ({
+      id: m.id,
+      memberId: m.member_id,
+      date: m.eaten_at,
+      slot: m.slot,
+      photo: linkOf(m.photo_url),
+      protein: m.protein,
+      veg: m.veg,
+      fruit: m.fruit,
+      dairy: m.dairy,
+      dish: m.dish,
+      parts: m.parts,
+      note: m.note,
+      voice: linkOf(m.voice_url, VOICE),
+      withIds: m.with_ids ?? [],
+      withOthers: m.with_others,
+      party: !!m.party,
+      grain: m.grain,
+      items: Array.isArray(m.items) ? m.items : null,
+      sameAs: m.same_as,
+      vegFirst: m.veg_first,
+      // Amounts are stored as numeric so halves fit; some drivers hand them back as text.
+      handfuls: m.handfuls === null ? null : Number(m.handfuls),
+      hearts: (m.hearts ?? []).map((h) => h.member_id),
+    }));
+  }
+
   return {
     mode: 'cloud',
 
@@ -153,6 +186,23 @@ export function makeSupabaseBackend(url: string, anonKey: string): Backend {
       fail(error);
       const row = data as MemberRow;
       return { id: row.id, name: row.name, role: row.role, tint: row.tint, joined: row.joined };
+    },
+
+    async exportMine(code, meId) {
+      await signedIn();
+      const [mealRows, cheerRows, tickRows] = await Promise.all([
+        db.from('meals').select('id, member_id, eaten_at, slot, photo_url, handfuls, protein, veg, fruit, dairy, dish, parts, note, voice_url, with_ids, with_others, party, grain, same_as, items, veg_first, hearts(member_id)').eq('family_code', code).eq('member_id', meId).order('eaten_at', { ascending: false }),
+        db.from('cheers').select('id, from_id, to_id, meal_id, text, created_at').eq('family_code', code).or(`from_id.eq.${meId},to_id.eq.${meId}`).order('created_at', { ascending: false }),
+        db.from('ticks').select('member_id, day, kind').eq('family_code', code).eq('member_id', meId),
+      ]);
+      fail(mealRows.error);
+      fail(cheerRows.error);
+      fail(tickRows.error);
+      return {
+        meals: await mealsFrom((mealRows.data ?? []) as unknown as MealRow[]),
+        cheers: ((cheerRows.data ?? []) as CheerRow[]).map((c) => ({ id: c.id, fromId: c.from_id, toId: c.to_id, mealId: c.meal_id, text: c.text, date: c.created_at })),
+        ticks: ((tickRows.data ?? []) as { member_id: string; day: string; kind: string }[]).map((t) => ({ memberId: t.member_id, day: t.day, kind: t.kind })),
+      };
     },
 
     async accountEmail() {
@@ -244,35 +294,7 @@ export function makeSupabaseBackend(url: string, anonKey: string): Backend {
       const members: Member[] = ((mem.data ?? []) as MemberRow[]).map((m) => ({ id: m.id, name: m.name, role: m.role, tint: m.tint, joined: m.joined, restingUntil: m.resting_until ?? null }));
       const family: Family = { code: fam.data.code, members, goalFood: fam.data.goal_food, goalHandfuls: fam.data.goal_handfuls, quest: (fam.data.quest as string | null) ?? null, costumes: (fam.data.costumes as string[] | null) ?? [], path: (fam.data.path as Family['path'] | null) ?? {}, createdAt: fam.data.created_at as string, paidUntil: (fam.data.paid_until as string | null) ?? null, folder: fam.data.folder as string };
       const rows = (mealRows.data ?? []) as unknown as MealRow[];
-      await Promise.all([
-        sign(rows.filter((m) => m.photo_url).map((m) => pathOf(m.photo_url as string))),
-        sign(rows.filter((m) => m.voice_url).map((m) => pathOf(m.voice_url as string)), VOICE),
-      ]);
-      const meals: Meal[] = rows.map((m) => ({
-        id: m.id,
-        memberId: m.member_id,
-        date: m.eaten_at,
-        slot: m.slot,
-        photo: linkOf(m.photo_url),
-        protein: m.protein,
-        veg: m.veg,
-        fruit: m.fruit,
-        dairy: m.dairy,
-        dish: m.dish,
-        parts: m.parts,
-        note: m.note,
-        voice: linkOf(m.voice_url, VOICE),
-        withIds: m.with_ids ?? [],
-        withOthers: m.with_others,
-        party: !!m.party,
-        grain: m.grain,
-        items: Array.isArray(m.items) ? m.items : null,
-        sameAs: m.same_as,
-        vegFirst: m.veg_first,
-        // Amounts are stored as numeric so halves fit; some drivers hand them back as text.
-        handfuls: m.handfuls === null ? null : Number(m.handfuls),
-        hearts: (m.hearts ?? []).map((h) => h.member_id),
-      }));
+      const meals = await mealsFrom(rows);
       const cheers: Cheer[] = ((cheerRows.data ?? []) as CheerRow[]).map((c) => ({ id: c.id, fromId: c.from_id, toId: c.to_id, mealId: c.meal_id, text: c.text, date: c.created_at }));
       // Older databases may not have the table yet: then the family simply has no taught dishes.
       const dishes: FamilyDish[] = dishRows.error
@@ -399,11 +421,11 @@ export function makeSupabaseBackend(url: string, anonKey: string): Backend {
     },
 
 
-    async recognize(photo, goalFood, party) {
+    async recognize(photo, goalFood, party, lang) {
       if (!photo.base64) return null;
       await signedIn();
       const { data, error } = await db.functions.invoke('recognize-meal', {
-        body: { image: photo.base64, goal_food: goalFood, unit: unitWord(goalFood), party: !!party },
+        body: { image: photo.base64, goal_food: goalFood, unit: unitWord(goalFood), party: !!party, lang: lang ?? 'en' },
       });
       if (error || !data?.guess) return null;
       return data.guess as Guess;

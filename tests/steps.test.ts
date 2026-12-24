@@ -100,4 +100,5 @@ test('a thin week says so instead of reading a pattern into two plates', async (
   assert.equal(r.plates, 2);
   assert.match(r.headline, /^Just 2 plates this week/);
   assert.equal(r.also, null);
+  assert.deepEqual(r.head, { key: 'wkThin', vars: { n: 2 } });
 });

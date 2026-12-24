@@ -59,6 +59,11 @@ export const localBackend: Backend & { seedDemo(): Promise<Session>; clear(): Pr
   // On this phone only there is no one else to tell.
   async savePushToken() {},
 
+  async exportMine(code, meId) {
+    const data = await localBackend.load(code);
+    return { meals: (data?.meals ?? []).filter((m) => m.memberId === meId), cheers: data?.cheers ?? [], ticks: data?.ticks ?? [] };
+  },
+
   async accountEmail() {
     return null;
   },

@@ -262,7 +262,7 @@ export default function StarchLog({ onClose, onPath }: { onClose: () => void; on
             </View>
           ) : (
             <>
-              <MadoSays text={showSplit && guess ? plateHeadline(guess.parts, starchName, t) : t('madoGuess')} sub={guess?.dish || undefined} />
+              <MadoSays text={showSplit && guess ? plateHeadline(guess.parts, starchName, t) : t('madoGuess')} sub={guess?.dish_local || guess?.dish || undefined} />
               {showSplit && guess ? <PlateCompare parts={guess.parts} starch={starchName} /> : null}
             </>
           )}

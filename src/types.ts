@@ -96,6 +96,8 @@ export interface Parts {
 /** What food recognition thinks is in a photo. */
 export interface Guess {
   dish: string;
+  /** The dish name in the language the person reads, for their own plate screen. The family keeps `dish`. */
+  dish_local?: string;
   parts: Parts;
   /** Rough fists of grains, 0 to 4, or null when the photo was unclear. */
   amount: number | null;
@@ -241,6 +243,8 @@ export interface Backend {
   addPerson(code: string, name: string, role?: Role): Promise<Member>;
   /** Saves this phone's push address so the family can tell it when someone eats or comments. */
   savePushToken(code: string, meId: string, token: string | null): Promise<void>;
+  /** Everything this person shared, with no date limit, for "Download my data". */
+  exportMine(code: string, meId: string): Promise<{ meals: Meal[]; cheers: Cheer[]; ticks: Tick[] }>;
   /** The email this sign-in is saved under, or null while it is a phone-only sign-in. */
   accountEmail(): Promise<string | null>;
   /** Saves an email to this sign-in: sends a 6-digit code there. */
@@ -262,7 +266,7 @@ export interface Backend {
   setTick(code: string, tick: Tick, on: boolean): Promise<void>;
   addMeal(code: string, meal: Meal, photo: Photo | null, voice: Voice | null): Promise<Meal>;
   /** Looks at a photo and guesses what is on the plate. Null when it cannot tell or is not available. */
-  recognize(photo: Photo, goalFood: string, party?: boolean): Promise<Guess | null>;
+  recognize(photo: Photo, goalFood: string, party?: boolean, lang?: string): Promise<Guess | null>;
   setHeart(mealId: string, memberId: string, on: boolean): Promise<void>;
   sendCheer(code: string, cheer: Cheer): Promise<void>;
   /** Saves what goes into a dish the food database doesn't know, for the whole family. */

@@ -8,6 +8,7 @@ import { Meal, Member } from '../types';
 import { T } from '../ui';
 import { daysBetween, sameDay, slotName } from '../words';
 import { Key } from '../i18n';
+import { stepWords } from '../stepWords';
 import { familyStep, stepDays, suggestedStep, weekReport } from '../week';
 import { dayKey } from '../starch';
 import { MadoSays, MiniPlate } from '../plate';
@@ -169,29 +170,31 @@ function StepCard({ onReport }: { onReport: () => void }) {
   const step = familyStep(store.family);
   const offer = suggestedStep(store.family);
   const me = store.me;
+  const { t } = store;
+  const lang = store.prefs.lang;
   if (!me) return null;
   if (offer) {
     return (
       <View style={[card, { backgroundColor: K.white, gap: 10 }]}>
         <T w="bold" size={S.small} color={C.leaf}>
-          Your family suggests a step
+          {t('stepSuggested')}
         </T>
         <T w="bold" size={24} style={{ lineHeight: 30 }}>
-          {offer.title}
+          {stepWords(offer, lang).title}
         </T>
         <T size={S.body} color={C.deep}>
-          {offer.how}
+          {stepWords(offer, lang).how}
         </T>
-        <BigButton label="Let's try it" icon="check" height={56} size={S.body} onPress={() => store.setStep(offer.id)} />
+        <BigButton label={t('stepTry')} icon="check" height={56} size={S.body} onPress={() => store.setStep(offer.id)} />
         <View style={{ alignItems: 'center', gap: 12 }}>
           <Pressable onPress={onReport} accessibilityRole="button" hitSlop={8}>
             <T w="bold" size={S.small} color={C.deep} style={{ textDecorationLine: 'underline' }}>
-              See other steps
+              {t('stepOthers')}
             </T>
           </Pressable>
           <Pressable onPress={() => store.declineStep()} accessibilityRole="button" hitSlop={8}>
             <T w="bold" size={S.small} color={C.muted} style={{ textDecorationLine: 'underline' }}>
-              {step ? `Keep ${step.title.toLowerCase()}` : 'Not now'}
+              {step ? t('stepKeep', { step: stepWords(step, lang).title }) : t('stepNotNow')}
             </T>
           </Pressable>
         </View>
@@ -203,13 +206,13 @@ function StepCard({ onReport }: { onReport: () => void }) {
     return (
       <View style={[card, { backgroundColor: K.white, gap: 4 }]}>
         <T w="bold" size={S.small} color={C.leaf}>
-          Your first week
+          {t('firstWeek')}
         </T>
         <T w="bold" size={S.title} style={{ lineHeight: 27 }}>
-          Just share your plates
+          {t('firstWeekTitle')}
         </T>
         <T size={S.body} color={C.deep}>
-          On Sunday, Mado shows your week and you pick one small step.
+          {t('firstWeekSub')}
         </T>
       </View>
     );
@@ -219,10 +222,10 @@ function StepCard({ onReport }: { onReport: () => void }) {
       <Pressable onPress={onReport} accessibilityRole="button" style={[card, { backgroundColor: K.white, gap: 6, flexDirection: 'row', alignItems: 'center' }]}>
         <View style={{ flex: 1, gap: 4 }}>
           <T w="bold" size={S.small} color={C.leaf}>
-            One small step this week
+            {t('stepPickKicker')}
           </T>
           <T w="bold" size={S.title} style={{ lineHeight: 27 }}>
-            See your week and pick one
+            {t('stepPickTitle')}
           </T>
         </View>
         <Icon name="next" size={22} color={C.muted} />
@@ -236,24 +239,24 @@ function StepCard({ onReport }: { onReport: () => void }) {
     <View style={{ backgroundColor: C.mint, borderRadius: 24, padding: 18, gap: 10 }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
         <T w="bold" size={S.small} color={C.leaf}>
-          Our family's step this week
+          {t('stepOurs')}
         </T>
         <Pressable onPress={onReport} accessibilityRole="button" hitSlop={8}>
           <T w="bold" size={S.small} color={C.deep} style={{ textDecorationLine: 'underline' }}>
-            My week
+            {t('myWeek')}
           </T>
         </Pressable>
       </View>
       <T w="bold" size={24} style={{ lineHeight: 30 }}>
-        {step.title}
+        {stepWords(step, lang).title}
       </T>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <DayDots values={done} size={22} gap={10} />
         <T w="bold" size={S.body} color={C.deep}>
-          {done.filter(Boolean).length} of 7
+          {t('daysOf7', { n: done.filter(Boolean).length })}
         </T>
       </View>
-      <BigButton label={today ? 'Done today' : step.tick} icon="check" kind={today ? 'mint' : 'primary'} height={56} size={S.body} onPress={() => store.tickStep(!today)} />
+      <BigButton label={today ? t('doneToday') : stepWords(step, lang).tick} icon="check" kind={today ? 'mint' : 'primary'} height={56} size={S.body} onPress={() => store.tickStep(!today)} />
     </View>
   );
 }

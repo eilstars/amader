@@ -8,6 +8,13 @@ import { focusMembers } from '../starch';
 import { LEVER_WORD, THIN_WEEK, StepId, familyStep, reportText, stepById, stepDays, suggestedStep, weekReport } from '../week';
 import { sendOnWhatsApp } from '../nudge';
 import { reportLocked } from '../plan';
+import { stepWords } from '../stepWords';
+import { Key, Translate, digits } from '../i18n';
+
+/** The week's main grain in the person's language, when there's a word for it. */
+function grainWord(grain: string, t: Translate): string {
+  return t(grain as Key) || grain;
+}
 import Paywall from './Paywall';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GROUP, MadoSays, PlatePie } from '../plate';
@@ -26,28 +33,30 @@ function Story({ name, you, plates, streak, r, before, step, done, onDone, onClo
 }) {
   const insets = useSafeAreaInsets();
   const [i, setI] = useState(0);
-  const who = you ? 'You' : name;
+  const { t, prefs } = useStore();
+  const lang = prefs.lang ?? 'en';
+  const headline = lang === 'en' ? r.headline : t(r.head.key, { ...r.head.vars, grain: grainWord(r.grain, t) });
   const thin = r.plates < THIN_WEEK;
   const all: { kicker: string; big: string; line: string; body?: React.ReactNode }[] = [
     {
-      kicker: 'THIS WEEK',
-      big: String(r.plates),
-      line: `${r.plates === 1 ? 'plate' : 'plates'} ${who.toLowerCase() === 'you' ? 'you' : name} shared`,
+      kicker: t('stThisWeek'),
+      big: digits(String(r.plates), lang),
+      line: lang === 'en' ? `${r.plates === 1 ? 'plate' : 'plates'} ${you ? 'you' : name} shared` : you ? t('stPlatesYou') : t('stPlatesName', { name }),
       body:
         r.plates < THIN_WEEK ? (
           <T w="bold" size={S.title} color={C.lightGreen} center>
-            Not enough to see a pattern yet. A plate a day makes next Sunday clearer.
+            {t('stThin')}
           </T>
         ) : streak > 1 ? (
           <T w="bold" size={S.title} color={C.lightGreen} center>
-            {streak} days in a row as a family
+            {t('familyDays', { n: streak })}
           </T>
         ) : null,
     },
     {
-      kicker: 'WHAT THE PLATES LOOKED LIKE',
+      kicker: t('stLooked'),
       big: '',
-      line: r.headline,
+      line: headline,
       body: (
         <View style={{ gap: 14 }}>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10 }}>
@@ -60,7 +69,7 @@ function Story({ name, you, plates, streak, r, before, step, done, onDone, onClo
               <View key={g} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                 <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: GROUP[g].color }} />
                 <T w="semibold" size={S.small} color={C.white}>
-                  {g === 'grain' ? r.grain.charAt(0).toUpperCase() + r.grain.slice(1) : GROUP[g].label}
+                  {g === 'grain' ? (lang === 'en' ? r.grain.charAt(0).toUpperCase() + r.grain.slice(1) : grainWord(r.grain, t)) : t(GROUP[g].key)}
                 </T>
               </View>
             ))}
@@ -69,22 +78,22 @@ function Story({ name, you, plates, streak, r, before, step, done, onDone, onClo
       ),
     },
     {
-      kicker: 'VEGETABLES',
-      big: `${r.veg} of ${r.plates}`,
-      line: 'plates had vegetables on them',
-      body: before.plates ? <T w="bold" size={S.title} color={C.lightGreen} center>Last week: {before.veg} of {before.plates}</T> : null,
+      kicker: t('stVeg'),
+      big: t('stOf', { a: r.veg, b: r.plates }),
+      line: t('stVegLine'),
+      body: before.plates ? <T w="bold" size={S.title} color={C.lightGreen} center>{t('stLastWeek', { a: before.veg, b: before.plates })}</T> : null,
     },
     step && done
       ? {
-          kicker: "THIS WEEK'S STEP",
-          big: `${done.filter(Boolean).length} of 7`,
-          line: `days of ${step.title.toLowerCase()}`,
+          kicker: t('stStep'),
+          big: t('daysOf7', { n: done.filter(Boolean).length }),
+          line: lang === 'en' ? `days of ${step.title.toLowerCase()}` : t('stStepLine', { step: stepWords(step, lang).title }),
           body: <View style={{ alignItems: 'center' }}><DayDots values={done} size={26} gap={10} dark /></View>,
         }
       : {
-          kicker: 'LUNCH',
-          big: `${r.lunchDays} of 7`,
-          line: 'days with lunch shared',
+          kicker: t('stLunch'),
+          big: t('daysOf7', { n: r.lunchDays }),
+          line: t('stLunchLine'),
         },
   ];
   // A thin week shows the count and the step, not patterns read from two photos.
@@ -100,7 +109,7 @@ function Story({ name, you, plates, streak, r, before, step, done, onDone, onClo
       </View>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 12 }}>
         <T w="bold" size={S.body} color={C.lightGreen}>
-          {you ? 'Your week' : `${name}'s week`}
+          {you ? t('stYourWeek') : `${name}'s week`}
         </T>
         <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" hitSlop={10}>
           <Icon name="close" size={26} color={C.white} />
@@ -121,13 +130,13 @@ function Story({ name, you, plates, streak, r, before, step, done, onDone, onClo
         {c.body}
       </Pressable>
       {i === cards.length - 1 ? (
-        <BigButton label="Next week: one step" icon="next" kind="mint" onPress={onDone} height={68} />
+        <BigButton label={t('stNext')} icon="next" kind="mint" onPress={onDone} height={68} />
       ) : (
         <View style={{ gap: 12 }}>
-          <MadoSays text="Tap to see the next one" size={52} />
+          <MadoSays text={t('stTapNext')} size={52} />
           <Pressable onPress={onDone} accessibilityRole="button" hitSlop={8}>
             <T w="bold" size={S.body} color={C.lightGreen} center style={{ textDecorationLine: 'underline' }}>
-              Skip to the step
+              {t('stSkip')}
             </T>
           </Pressable>
         </View>
@@ -204,6 +213,24 @@ export default function SundayReport({ onBack }: { onBack: () => void }) {
   if (!told && r.plates > 0) {
     const joined = family.members.filter((m) => m.joined).map((m) => m.id);
     return <Story name={person.name} you={person.id === meId} plates={weekPlates} streak={familyStreak(meals, joined)} r={r} before={before} step={current} done={done} onDone={() => setTold(true)} onClose={onBack} />;
+  }
+
+  // The parent, after their own story, just picks. The numbers were in the story; no table of rows to read.
+  if (person.id === meId && store.me?.role === 'parent' && store.picksStep) {
+    return (
+      <StepPick
+        options={options}
+        suggest={r.suggest}
+        current={current?.id ?? null}
+        initial={chosen.id}
+        onAgain={r.plates > 0 ? () => setTold(false) : null}
+        onPick={(id) => {
+          store.setStep(id);
+          onBack();
+        }}
+        onClose={onBack}
+      />
+    );
   }
 
   return (
@@ -376,5 +403,60 @@ export default function SundayReport({ onBack }: { onBack: () => void }) {
         </View>
       </View>
     </Page>
+  );
+}
+
+/** The parent's step choice, in their language: a few big cards and one button. */
+function StepPick({ options, suggest, current, initial, onAgain, onPick, onClose }: { options: StepId[]; suggest: StepId; current: StepId | null; initial: StepId; onAgain: (() => void) | null; onPick: (id: StepId) => void; onClose: () => void }) {
+  const { t, prefs } = useStore();
+  const insets = useSafeAreaInsets();
+  const [pick, setPick] = useState<StepId>(initial);
+  const lang = prefs.lang;
+  return (
+    <View style={{ flex: 1, backgroundColor: C.rice }}>
+      <ScrollView contentContainerStyle={{ paddingTop: insets.top + 12, paddingHorizontal: 20, paddingBottom: insets.bottom + 120, gap: 14 }}>
+        <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" hitSlop={10} style={{ alignSelf: 'flex-end' }}>
+          <Icon name="close" size={26} color={C.deep} />
+        </Pressable>
+        <MadoSays text={t('pkTitle')} sub={t('pkSub')} size={64} />
+        {options.map((id) => {
+          const s = stepById(id)!;
+          const w = stepWords(s, lang);
+          const on = id === pick;
+          return (
+            <Pressable key={id} onPress={() => setPick(id)} accessibilityRole="radio" accessibilityState={{ checked: on }} style={[card, { backgroundColor: C.white, borderWidth: 2.5, borderColor: on ? C.leaf : 'transparent', gap: 6 }]}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <View style={{ width: 28, height: 28, borderRadius: 14, borderWidth: 2, borderColor: on ? C.leaf : K.line2, backgroundColor: on ? C.leaf : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+                  {on ? <Icon name="check" size={18} color={C.white} /> : null}
+                </View>
+                <T w="bold" size={22} style={{ flex: 1, lineHeight: 28 }}>
+                  {w.title}
+                </T>
+              </View>
+              <T size={S.body} color={C.deep} style={{ marginLeft: 38 }}>
+                {w.how}
+              </T>
+              {id === suggest ? (
+                <View style={{ marginLeft: 38, alignSelf: 'flex-start', backgroundColor: C.mint, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 2 }}>
+                  <T w="bold" size={13} color={C.deep}>
+                    {t('pkFits')}
+                  </T>
+                </View>
+              ) : null}
+            </Pressable>
+          );
+        })}
+        {onAgain ? (
+          <Pressable onPress={onAgain} accessibilityRole="button" hitSlop={8} style={{ alignSelf: 'center' }}>
+            <T w="bold" size={S.body} color={C.deep} style={{ textDecorationLine: 'underline' }}>
+              {t('pkAgain')}
+            </T>
+          </Pressable>
+        ) : null}
+      </ScrollView>
+      <View style={{ position: 'absolute', left: 20, right: 20, bottom: insets.bottom + 16 }}>
+        <BigButton label={pick === current ? t('pkKeep') : t('pkStart')} icon="check" height={72} size={22} onPress={() => onPick(pick)} />
+      </View>
+    </View>
   );
 }

@@ -1,5 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Access, accessFor } from './plan';
+import { buildMyData, myDataFileName } from './myData';
+import { saveTextFile } from './saveFile';
 import { AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { cloudBackend, localBackend, webUrl } from './backend';
@@ -277,6 +279,8 @@ interface Store {
   rejoinLink(memberId: string): Promise<string>;
   /** Takes your own seat back on a new phone. Resolves false if the link is wrong or old. */
   claimRejoin(token: string): Promise<boolean>;
+  /** Saves everything this person shared as a file they keep. */
+  downloadMyData(): Promise<'shared' | 'saved'>;
   /** Free trial, paid, or ended. See src/plan.ts. */
   access: Access;
   /** The email this seat is saved under, once known. */
@@ -601,7 +605,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         if (!session || !(session.demo || prefs.guessOn === true || options?.justAgreed)) return null;
         // On this phone only there is no real recognition. Only the sample family shows a sample guess.
         if (backendFor(session).mode === 'local' && !session.demo) return null;
-        return backendFor(session).recognize(photo, goalFood, options?.party).catch(() => null);
+        return backendFor(session).recognize(photo, goalFood, options?.party, prefs.lang ?? 'en').catch(() => null);
       },
 
       async addMeal(input) {
@@ -819,6 +823,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         const token = await backendFor(session).makeRejoin(session.code, memberId);
         const who = family?.members.find((m) => m.id === memberId)?.name ?? '';
         return webUrl ? `${who ? `${who}, this` : 'This'} link puts Amader back on your new phone with all your meals. It works for one day.\n${webUrl}/#rejoin=${token}` : `New phone code: ${token}`;
+      },
+      async downloadMyData() {
+        if (!session || !family) throw new Error('No family yet.');
+        const mine = await backendFor(session).exportMine(session.code, session.meId);
+        const data = buildMyData({ family, meId: session.meId, ...mine });
+        return saveTextFile(myDataFileName(data.me.name), JSON.stringify(data, null, 2), 'application/json');
       },
       access: accessFor(family),
       email,

@@ -22,6 +22,7 @@ export default function Me({ onClose, onCheckup, onTeach, onPerson, onWidget, on
   const insets = useSafeAreaInsets();
   const [confirming, setConfirming] = useState(false);
   const [deleteFailed, setDeleteFailed] = useState(false);
+  const [dataNote, setDataNote] = useState<string | null>(null);
   const [improveNote, setImproveNote] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [refused, setRefused] = useState(false);
@@ -370,6 +371,20 @@ export default function Me({ onClose, onCheckup, onTeach, onPerson, onWidget, on
         <View style={[section, { gap: 10 }]}>
           <Btn kind="ghost" icon="document-text-outline" label="Meal summary PDF for the doctor" onPress={onCheckup} />
           {PILOT ? null : <Btn kind="ghost" icon="hand-left-outline" label="Fix the plate: a quick game" onPress={onTeach} />}
+          <Btn
+            kind="ghost"
+            icon="download-outline"
+            label={dataNote ?? 'Download my data'}
+            onPress={async () => {
+              setDataNote('Getting it ready...');
+              try {
+                const how = await store.downloadMyData();
+                setDataNote(how === 'shared' ? 'Download my data' : 'Saved to your downloads');
+              } catch {
+                setDataNote("Couldn't reach the server. Try again");
+              }
+            }}
+          />
           {confirming ? (
             <View style={{ gap: 8 }}>
               <T>{store.session?.demo ? 'Leave the sample family?' : 'This removes your meals, notes and photos for good. Your family will no longer see them.'}</T>
