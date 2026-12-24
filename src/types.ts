@@ -247,8 +247,11 @@ export interface Backend {
   exportMine(code: string, meId: string): Promise<{ meals: Meal[]; cheers: Cheer[]; ticks: Tick[] }>;
   /** The email this sign-in is saved under, or null while it is a phone-only sign-in. */
   accountEmail(): Promise<string | null>;
-  /** Saves an email to this sign-in: sends a 6-digit code there. */
-  saveEmail(email: string): Promise<void>;
+  /**
+   * Saves an email to this sign-in. 'code-sent' when a 6-digit code went there to confirm it (the usual case);
+   * 'saved' when the project skips confirming emails and it is saved at once.
+   */
+  saveEmail(email: string): Promise<'code-sent' | 'saved'>;
   /** Confirms the code from saveEmail. */
   confirmEmail(email: string, code: string): Promise<void>;
   /** On a new phone: sends a sign-in code to an email saved before. */

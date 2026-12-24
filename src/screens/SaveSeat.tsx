@@ -62,7 +62,7 @@ export function SaveSeatCard({ why }: { why?: string }) {
           <BigButton
             label={busy ? 'Sending...' : 'Send me a code'}
             disabled={busy || !EMAIL.test(email.trim())}
-            onPress={() => run(async () => (await store.saveEmail(email), setSent(true)))}
+            onPress={() => run(async () => setSent((await store.saveEmail(email)) === 'code-sent'))}
             height={54}
           />
         </>

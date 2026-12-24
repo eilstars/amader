@@ -60,9 +60,10 @@ function fail(error: { message: string } | null) {
  * Nobody makes an account: each phone signs in anonymously, and the
  * database only shows a phone the families it has joined (see supabase/schema.sql).
  */
-export function makeSupabaseBackend(url: string, anonKey: string): Backend {
+export function makeSupabaseBackend(url: string, anonKey: string, storage: { getItem(k: string): Promise<string | null> | string | null; setItem(k: string, v: string): Promise<void> | void; removeItem(k: string): Promise<void> | void } = AsyncStorage): Backend {
+  // `storage` is the phone's own storage; the smoke test (scripts/smoke.ts) gives each pretend phone its own.
   const db: SupabaseClient = createClient(url, anonKey, {
-    auth: { storage: AsyncStorage, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
+    auth: { storage, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
   });
 
   async function signedIn() {
@@ -213,8 +214,11 @@ export function makeSupabaseBackend(url: string, anonKey: string): Backend {
     async saveEmail(email) {
       await signedIn();
       // On a phone-only sign-in this links the email to the same user, so every seat it holds stays its own.
-      const { error } = await db.auth.updateUser({ email: email.trim().toLowerCase() });
+      const address = email.trim().toLowerCase();
+      const { data, error } = await db.auth.updateUser({ email: address });
       fail(error);
+      // Projects that don't confirm emails save it straight away, with no code sent.
+      return data.user?.email === address ? 'saved' : 'code-sent';
     },
 
     async confirmEmail(email, code) {

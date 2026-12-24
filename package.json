@@ -47,7 +47,8 @@
     "ios": "expo start --go --ios",
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
-    "test": "node --import tsx --test tests/*.test.ts"
+    "test": "node --import tsx --test tests/*.test.ts",
+    "smoke": "tsx --import ./scripts/rn-shim.mjs scripts/smoke.ts"
   },
   "private": true
 }

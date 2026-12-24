@@ -285,7 +285,7 @@ interface Store {
   access: Access;
   /** The email this seat is saved under, once known. */
   email: string | null;
-  saveEmail(email: string): Promise<void>;
+  saveEmail(email: string): Promise<'code-sent' | 'saved'>;
   confirmEmail(email: string, code: string): Promise<void>;
   sendSignInCode(email: string): Promise<void>;
   /** Signs in on a new phone. Resolves false when the code is right but this email sits at no table. */
@@ -834,7 +834,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       email,
       async saveEmail(address) {
         if (!session || session.demo) throw new Error('Saving an email needs the family to be online.');
-        await backendFor(session).saveEmail(address);
+        const how = await backendFor(session).saveEmail(address);
+        if (how === 'saved') setEmail(address.trim().toLowerCase());
+        return how;
       },
       async confirmEmail(address, code) {
         if (!session) throw new Error('No family yet.');
