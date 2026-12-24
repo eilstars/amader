@@ -5,7 +5,7 @@ import { C } from '../theme';
 import { T } from '../ui';
 import { BigButton, DayDots, Face, Icon, K, Mado, Page, S, card } from '../design';
 import { focusMembers } from '../starch';
-import { STEPS, StepId, familyStep, reportText, stepById, stepDays, weekReport } from '../week';
+import { LEVER_WORD, StepId, familyStep, reportText, stepById, stepDays, weekReport } from '../week';
 import { sendOnWhatsApp } from '../nudge';
 
 const DAY = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
@@ -58,13 +58,12 @@ export default function SundayReport({ onBack }: { onBack: () => void }) {
   const chosen = stepById(pick ?? current?.id ?? r.suggest)!;
   const done = current ? stepDays(current, meals, ticks, person.id, r.days) : null;
   const range = `${short(r.days[0])} – ${short(r.days[6])}`;
-  const board = people
-    .map((p) => {
-      const w = weekReport(meals, p.id);
-      return { id: p.id, member: p, veg: w.veg, plates: w.plates, share: w.plates ? w.veg / w.plates : 0 };
-    })
-    .filter((b) => b.plates > 0)
-    .sort((a, b) => b.share - a.share);
+  // One family number, never a ranking: nobody in the family is scored against anyone else.
+  const team = people.map((p) => ({ member: p, w: weekReport(meals, p.id) })).filter((x) => x.w.plates > 0);
+  const teamPlates = team.reduce((a, x) => a + x.w.plates, 0);
+  const teamVeg = team.reduce((a, x) => a + x.w.veg, 0);
+  // The options that fit this week, plus the current step so the family can keep it.
+  const options: StepId[] = [...r.options, ...(current && !r.options.includes(current.id) ? [current.id] : [])];
   const vs = (now: number, then: number) => (before.plates ? `last week ${then}` : undefined);
 
   return (
@@ -110,28 +109,29 @@ export default function SundayReport({ onBack }: { onBack: () => void }) {
           <Row label="Lunch shared" value={`${r.lunchDays} of 7 days`} dots={r.dots.lunch} last={vs(r.lunchDays, before.lunchDays) && `last week ${before.lunchDays}`} />
         </View>
 
-        <View style={[card, { backgroundColor: C.white, gap: 8 }]}>
-          <T w="bold" size={S.small} color={C.leaf}>
-            Family board · vegetables this week
-          </T>
-          {board.map((b, i) => (
-            <View key={b.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <T w="bold" size={S.body} color={C.muted} style={{ width: 18 }}>
-                {i + 1}
-              </T>
-              <Face member={b.member} size={28} />
-              <T w="bold" size={S.body} style={{ flex: 1 }}>
-                {nameOf(b.member)}
-              </T>
-              <View style={{ width: 90, height: 8, borderRadius: 4, backgroundColor: C.soft, overflow: 'hidden' }}>
-                <View style={{ width: `${Math.round(b.share * 100)}%`, height: 8, backgroundColor: C.leaf }} />
+        {teamPlates > 0 ? (
+          <View style={[card, { backgroundColor: C.white, gap: 10 }]}>
+            <T w="bold" size={S.small} color={C.leaf}>
+              The whole family · vegetables this week
+            </T>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <View style={{ flex: 1, height: 12, borderRadius: 6, backgroundColor: C.soft, overflow: 'hidden' }}>
+                <View style={{ width: `${Math.round((teamVeg / teamPlates) * 100)}%`, height: 12, backgroundColor: C.leaf }} />
               </View>
-              <T w="medium" size={S.small} color={C.deep} style={{ width: 54, textAlign: 'right' }}>
-                {b.veg} of {b.plates}
+              <T w="bold" size={S.body} color={C.deep}>
+                {teamVeg} of {teamPlates} plates
               </T>
             </View>
-          ))}
-        </View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              {team.map((x) => (
+                <Face key={x.member.id} member={x.member} size={28} />
+              ))}
+              <T size={S.small} color={C.muted} style={{ flex: 1, marginLeft: 4 }}>
+                {team.length === 1 ? 'shared plates this week' : `${team.length} of you shared plates this week`}
+              </T>
+            </View>
+          </View>
+        ) : null}
 
         {current && done ? (
           <View style={[card, { backgroundColor: C.mint, gap: 8 }]}>
@@ -156,7 +156,8 @@ export default function SundayReport({ onBack }: { onBack: () => void }) {
         <T size={S.body} color={C.muted} style={{ marginTop: -8 }}>
           One change the whole family does together. Just one.
         </T>
-        {STEPS.map((s) => {
+        {options.map((id) => {
+          const s = stepById(id)!;
           const on = s.id === chosen.id;
           return (
             <Pressable key={s.id} onPress={() => setPick(s.id)} accessibilityRole="radio" accessibilityState={{ checked: on }} style={[card, { backgroundColor: C.white, borderWidth: 2, borderColor: on ? C.leaf : 'transparent', flexDirection: 'row', alignItems: 'center', gap: 12 }]}>
@@ -164,6 +165,18 @@ export default function SundayReport({ onBack }: { onBack: () => void }) {
                 {on ? <Icon name="check" size={16} color={C.white} /> : null}
               </View>
               <View style={{ flex: 1 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <T w="bold" size={12} color={C.leaf}>
+                    {LEVER_WORD[s.lever].toUpperCase()}
+                  </T>
+                  {s.id === r.suggest ? (
+                    <View style={{ backgroundColor: C.mint, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 1 }}>
+                      <T w="bold" size={12} color={C.deep}>
+                        Fits this week
+                      </T>
+                    </View>
+                  ) : null}
+                </View>
                 <T w="bold" size={S.body}>
                   {s.title}
                 </T>
@@ -171,13 +184,6 @@ export default function SundayReport({ onBack }: { onBack: () => void }) {
                   {s.how}
                 </T>
               </View>
-              {s.id === r.suggest ? (
-                <View style={{ backgroundColor: C.mint, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 2 }}>
-                  <T w="bold" size={12} color={C.deep}>
-                    Fits this week
-                  </T>
-                </View>
-              ) : null}
             </Pressable>
           );
         })}

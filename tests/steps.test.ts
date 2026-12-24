@@ -1,0 +1,59 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { STEPS, stepOptions, weekReport } from '../src/week';
+import type { Meal } from '../src/types';
+
+const w = (o: Partial<Parameters<typeof stepOptions>[0]>) => stepOptions({ plates: 10, starchy: 0, veg: 10, noLunchDays: 0, riceDinnerDays: 0, ...o });
+
+test('every step has a lever and a title', () => {
+  for (const s of STEPS) assert.ok(s.lever && s.title && s.how && s.tick);
+});
+
+test('someone skipping lunch is offered lunch first and never "less"', () => {
+  const opts = w({ noLunchDays: 5, starchy: 8, veg: 2 });
+  assert.equal(opts[0], 'lunch');
+  assert.ok(!opts.includes('half-rice'));
+});
+
+test('mostly-starch plates with vegetables already there offer Less', () => {
+  assert.equal(w({ starchy: 7, veg: 6 })[0], 'half-rice');
+});
+
+test('when vegetables are the bigger gap, Add comes before Less', () => {
+  const opts = w({ starchy: 5, veg: 1 });
+  assert.equal(opts[0], 'veg-first');
+  assert.ok(opts.includes('half-rice'));
+});
+
+test('white rice at dinner most days offers Swap', () => {
+  assert.ok(w({ starchy: 6, veg: 6, riceDinnerDays: 5 }).includes('swap-grain'));
+  assert.ok(!w({ starchy: 6, veg: 6, riceDinnerDays: 3 }).includes('swap-grain'));
+});
+
+test('a good week still gives a choice', () => {
+  assert.deepEqual(w({}), ['walk', 'veg-first']);
+});
+
+test('never more than three options, never a duplicate', () => {
+  const opts = w({ noLunchDays: 4, starchy: 9, veg: 1, riceDinnerDays: 6 });
+  assert.ok(opts.length <= 3);
+  assert.equal(new Set(opts).size, opts.length);
+});
+
+test('no plates shared asks for a regular lunch', () => {
+  assert.equal(w({ plates: 0, veg: 0 })[0], 'lunch');
+});
+
+test('weekReport reads a real week into options', () => {
+  const end = new Date(2026, 11, 20, 21);
+  const meals: Meal[] = [];
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(2026, 11, 20 - i, 20);
+    meals.push({ id: `d${i}`, memberId: 'ammi', date: d.toISOString(), slot: 'dinner', photo: null, handfuls: 3, hearts: [], grain: 'Rice', parts: { grain: 60, veg: 10, protein: 25, other: 5 } });
+    meals.push({ id: `l${i}`, memberId: 'ammi', date: new Date(2026, 11, 20 - i, 13).toISOString(), slot: 'lunch', photo: null, handfuls: 2, hearts: [], grain: 'Roti', parts: { grain: 40, veg: 40, protein: 20, other: 0 } });
+  }
+  const r = weekReport(meals, 'ammi', end);
+  assert.equal(r.plates, 14);
+  assert.equal(r.suggest, r.options[0]);
+  assert.ok(r.options.includes('swap-grain'), `options were ${r.options}`);
+});
