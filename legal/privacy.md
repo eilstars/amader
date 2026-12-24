@@ -16,7 +16,6 @@ Questions or requests: [eiliyahsa@gmail.com](mailto:eiliyahsa@gmail.com). Mail: 
 - We never sell your information, never use it for ads, and do not use advertising or analytics trackers.
 - An AI service reads a meal photo only after you say yes, and you can turn it off.
 - "Help Amader learn our food" is off unless you turn it on.
-- When you measure with your hand, the hand is worked out on your phone and never saved or sent to us.
 - During the pilot we count simple things per family, such as which days the app was opened and how often a photo guess was fixed, to learn what works. This stays with Amader.
 - Your family's meals stay while your family uses Amader. A family with no meals for 12 months is deleted. You can delete any meal, or everything, at any time in the app.
 
@@ -32,7 +31,7 @@ Questions or requests: [eiliyahsa@gmail.com](mailto:eiliyahsa@gmail.com). Mail: 
 - A photo of the meal, if you add one.
 - Hearts and short notes you send to your family.
 - Your path: the small step you picked (for example "at most 2½ handfuls at a meal"), which step you are on and since when. Your family's shared grain count and the costumes it bought for Mado.
-- In the full version of the app (not the pilot), also: voice notes, family recipes, who you ate with, other food groups on the plate, quest ticks and dishes you teach the app.
+- In the full version of the app (not the pilot), also: voice notes, who you ate with, other food groups on the plate, quest ticks and dishes you teach the app.
 
 **What the app works out**
 - If you turn on photo reading: a short dish name (for example "Dal, rice and sabzi"), a rough split of the plate into grains, vegetables and dal, protein, and other, and a guess of the goal food amount.
@@ -50,7 +49,7 @@ Questions or requests: [eiliyahsa@gmail.com](mailto:eiliyahsa@gmail.com). Mail: 
 **What we do not collect**
 - Location. Photos are re-saved on your phone before upload, which removes GPS and other hidden details.
 - Contacts, health readings, medicines, diagnoses or payment details.
-- Your hand shape (see "Measuring with your hand" below).
+- Scans of your hand, face or any other body part.
 
 ## How we use it
 
@@ -74,12 +73,6 @@ We do not use your information for advertising, we do not sell it, and we do not
 **People who run Amader.** Eiliyah Sarowar can open the database and photo storage to run and fix the service, keep it secure, answer your requests and, during the pilot, see the usage counts above. We do not browse your photos. We open one only to fix a problem you reported, to deal with abuse, or with your permission.
 
 **People outside your family.** Nobody else can open your family's photos. Photos are kept in private storage and open only through links that expire after an hour.
-
-## Measuring with your hand
-
-"Measure with my hand" looks at your hand in a meal photo to use your fist as a ruler. This happens entirely on your phone or in your browser on your phone. The positions of your hand are used for that one measurement and then thrown away. They are never saved, never sent to us, never sent to any other company, and never used to identify you. We do not collect, store or share any scan of hand or face geometry. If this ever changes, we will ask for your written permission first and publish how long we keep it.
-
-The meal photo itself may show your hand, the same as any photo. It is handled like any other meal photo in this policy.
 
 ## Notifications
 
@@ -129,7 +122,6 @@ We may also share information if the law requires it, to protect someone's safet
 | Your name and seat at a family | Until you leave the family, or the family is deleted |
 | Sign-in ids not linked to any family | Deleted after 30 days |
 | Wrong-code and photo-reading counters | 1 day and 2 days |
-| Hand positions | Never kept |
 | Usage records (app opened, photo guesses, help opened) | With the family table, and deleted with it |
 | Push address | Until you leave, turn notifications off or move to a new phone |
 | "New phone?" links | One day, or until used |

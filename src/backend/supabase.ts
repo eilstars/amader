@@ -1,7 +1,7 @@
 import type { PlateItem } from '../dishes';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
-import { Backend, Cheer, Family, FamilyDish, Guess, Meal, Member, Parts, Recipe, Role, Slot, Tick, Voice } from '../types';
+import { Backend, Cheer, Family, FamilyDish, Guess, Meal, Member, Parts, Role, Slot, Tick, Voice } from '../types';
 import { unitWord } from '../words';
 
 const BUCKET = 'meal-photos';
@@ -33,7 +33,6 @@ type MealRow = {
   hearts: { member_id: string }[] | null;
 };
 type CheerRow = { id: string; from_id: string; to_id: string; meal_id: string | null; text: string; created_at: string };
-type RecipeRow = { id: string; added_by: string; title: string; from_whom: string; ingredients: string; steps: string; story: string | null; photo_url: string | null; voice_url: string | null; created_at: string };
 
 function base64ToBytes(base64: string): Uint8Array {
   const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
@@ -190,7 +189,7 @@ export function makeSupabaseBackend(url: string, anonKey: string): Backend {
       fail(mem.error);
       const since = new Date(Date.now() - 120 * 86_400_000).toISOString();
       const tickSince = new Date(Date.now() - 21 * 86_400_000).toISOString().slice(0, 10);
-      const [mealRows, cheerRows, recipeRows, tickRows, dishRows] = await Promise.all([
+      const [mealRows, cheerRows, tickRows, dishRows] = await Promise.all([
         db
           .from('meals')
           .select('id, member_id, eaten_at, slot, photo_url, handfuls, protein, veg, fruit, dairy, dish, parts, note, voice_url, with_ids, with_others, party, grain, same_as, items, veg_first, hearts(member_id)')
@@ -198,7 +197,6 @@ export function makeSupabaseBackend(url: string, anonKey: string): Backend {
           .gte('eaten_at', since)
           .order('eaten_at', { ascending: false }),
         db.from('cheers').select('id, from_id, to_id, meal_id, text, created_at').eq('family_code', code).gte('created_at', since).order('created_at', { ascending: false }),
-        db.from('recipes').select('id, added_by, title, from_whom, ingredients, steps, story, photo_url, voice_url, created_at').eq('family_code', code).order('created_at', { ascending: false }),
         db.from('ticks').select('member_id, day, kind').eq('family_code', code).gte('day', tickSince),
         db.from('family_dishes').select('id, added_by, name, parts, created_at').eq('family_code', code).order('created_at', { ascending: false }).limit(300),
       ]);
@@ -206,14 +204,12 @@ export function makeSupabaseBackend(url: string, anonKey: string): Backend {
       const ticks: Tick[] = ((tickRows.data ?? []) as { member_id: string; day: string; kind: string }[]).map((t) => ({ memberId: t.member_id, day: t.day, kind: t.kind }));
       fail(mealRows.error);
       fail(cheerRows.error);
-      fail(recipeRows.error);
       const members: Member[] = ((mem.data ?? []) as MemberRow[]).map((m) => ({ id: m.id, name: m.name, role: m.role, tint: m.tint, joined: m.joined }));
       const family: Family = { code: fam.data.code, members, goalFood: fam.data.goal_food, goalHandfuls: fam.data.goal_handfuls, quest: (fam.data.quest as string | null) ?? null, costumes: (fam.data.costumes as string[] | null) ?? [], path: (fam.data.path as Family['path'] | null) ?? {} };
       const rows = (mealRows.data ?? []) as unknown as MealRow[];
-      const recipeList = (recipeRows.data ?? []) as RecipeRow[];
       await Promise.all([
-        sign([...rows.filter((m) => m.photo_url).map((m) => pathOf(m.photo_url as string)), ...recipeList.filter((r) => r.photo_url).map((r) => pathOf(r.photo_url as string))]),
-        sign([...rows.filter((m) => m.voice_url).map((m) => pathOf(m.voice_url as string)), ...recipeList.filter((r) => r.voice_url).map((r) => pathOf(r.voice_url as string))], VOICE),
+        sign(rows.filter((m) => m.photo_url).map((m) => pathOf(m.photo_url as string))),
+        sign(rows.filter((m) => m.voice_url).map((m) => pathOf(m.voice_url as string)), VOICE),
       ]);
       const meals: Meal[] = rows.map((m) => ({
         id: m.id,
@@ -241,23 +237,11 @@ export function makeSupabaseBackend(url: string, anonKey: string): Backend {
         hearts: (m.hearts ?? []).map((h) => h.member_id),
       }));
       const cheers: Cheer[] = ((cheerRows.data ?? []) as CheerRow[]).map((c) => ({ id: c.id, fromId: c.from_id, toId: c.to_id, mealId: c.meal_id, text: c.text, date: c.created_at }));
-      const recipes: Recipe[] = recipeList.map((r) => ({
-        id: r.id,
-        addedBy: r.added_by,
-        title: r.title,
-        from: r.from_whom,
-        ingredients: r.ingredients,
-        steps: r.steps,
-        story: r.story,
-        photo: linkOf(r.photo_url),
-        voice: linkOf(r.voice_url, VOICE),
-        date: r.created_at,
-      }));
       // Older databases may not have the table yet: then the family simply has no taught dishes.
       const dishes: FamilyDish[] = dishRows.error
         ? []
         : ((dishRows.data ?? []) as { id: string; added_by: string; name: string; parts: FamilyDish['parts']; created_at: string }[]).map((d) => ({ id: d.id, addedBy: d.added_by, name: d.name, parts: Array.isArray(d.parts) ? d.parts : [], date: d.created_at }));
-      return { family, meals, cheers, recipes, ticks, dishes };
+      return { family, meals, cheers, ticks, dishes };
     },
 
     async setPath(code, memberId, state) {
@@ -377,39 +361,6 @@ export function makeSupabaseBackend(url: string, anonKey: string): Backend {
       fail(error);
     },
 
-    async addRecipe(code, recipe, photo, voice) {
-      await signedIn();
-      const folder = await folderOf(code);
-      const photoPath = photo ? `${folder}/recipes/${recipe.id}.jpg` : null;
-      const voicePath = voice ? `${folder}/recipes/${recipe.id}.m4a` : null;
-      if (photo && photoPath) await uploadPhoto(photoPath, photo);
-      if (voice && voicePath) await uploadVoice(voicePath, voice);
-      const { error } = await db.from('recipes').insert({
-        id: recipe.id,
-        family_code: code,
-        added_by: recipe.addedBy,
-        title: recipe.title,
-        from_whom: recipe.from,
-        ingredients: recipe.ingredients,
-        steps: recipe.steps,
-        story: recipe.story ?? null,
-        photo_url: photoPath,
-        voice_url: voicePath,
-      });
-      fail(error);
-      if (photoPath) await sign([photoPath]);
-      if (voicePath) await sign([voicePath], VOICE);
-      return { ...recipe, photo: photoPath ? linkOf(photoPath) : null, voice: voicePath ? linkOf(voicePath, VOICE) : null };
-    },
-
-    async deleteRecipe(code, recipeId) {
-      await signedIn();
-      const folder = await folderOf(code);
-      await db.storage.from(BUCKET).remove([`${folder}/recipes/${recipeId}.jpg`]);
-      await db.storage.from(VOICE).remove([`${folder}/recipes/${recipeId}.m4a`]);
-      const { error } = await db.from('recipes').delete().eq('id', recipeId);
-      fail(error);
-    },
 
     async recognize(photo, goalFood, party) {
       if (!photo.base64) return null;

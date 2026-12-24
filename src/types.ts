@@ -129,21 +129,6 @@ export interface FamilyDish {
   date: string;
 }
 
-/** A family recipe, so it is not lost. */
-export interface Recipe {
-  id: string;
-  addedBy: string;
-  title: string;
-  /** Whose recipe it is: "Nani", "Ammi". */
-  from: string;
-  ingredients: string;
-  steps: string;
-  story?: string | null;
-  photo?: string | null;
-  voice?: string | null;
-  date: string;
-}
-
 /** One labelled photo for improving recognition. Only saved for people who turned sharing on. */
 export interface Example {
   mealId: string;
@@ -221,8 +206,6 @@ export type NewMeal = {
 /** Things the pilot measures that the meals table can't show on its own. */
 export type PilotEvent = 'open' | 'photo_guess' | 'photo_fixed' | 'help_opened';
 
-export type NewRecipe = Omit<Recipe, 'id' | 'addedBy' | 'date' | 'photo' | 'voice'> & { photo: Photo | null; voice: Voice | null };
-
 /** Everything the app needs from a server. Two versions exist: on this phone only, and Supabase. */
 export interface Backend {
   mode: 'local' | 'cloud';
@@ -236,7 +219,7 @@ export interface Backend {
   savePushToken(code: string, meId: string, token: string | null): Promise<void>;
   /** Asks the server to tell the rest of the family about a meal or a comment. Never throws. */
   notifyFamily(code: string, event: { kind: 'meal'; mealId: string } | { kind: 'comment'; cheerId: string }): Promise<void>;
-  load(code: string): Promise<{ family: Family; meals: Meal[]; cheers: Cheer[]; recipes: Recipe[]; ticks: Tick[]; dishes?: FamilyDish[] } | null>;
+  load(code: string): Promise<{ family: Family; meals: Meal[]; cheers: Cheer[]; ticks: Tick[]; dishes?: FamilyDish[] } | null>;
   setQuest(code: string, quest: string | null): Promise<void>;
   /** Adds a costume the family just earned. Safe to call twice. */
   addCostume(code: string, costume: string): Promise<void>;
@@ -246,8 +229,6 @@ export interface Backend {
   recognize(photo: Photo, goalFood: string, party?: boolean): Promise<Guess | null>;
   setHeart(mealId: string, memberId: string, on: boolean): Promise<void>;
   sendCheer(code: string, cheer: Cheer): Promise<void>;
-  addRecipe(code: string, recipe: Recipe, photo: Photo | null, voice: Voice | null): Promise<Recipe>;
-  deleteRecipe(code: string, recipeId: string): Promise<void>;
   /** Saves what goes into a dish the food database doesn't know, for the whole family. */
   addDish(code: string, dish: FamilyDish): Promise<void>;
   setGoal(code: string, goalFood: string, goalHandfuls: number): Promise<void>;

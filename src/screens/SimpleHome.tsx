@@ -3,8 +3,7 @@ import { Pressable, RefreshControl, ScrollView, View, useWindowDimensions } from
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CostumeArt, wornCostume } from '../costumes';
 import { BigButton, Face, FoodPlate, Icon, K, Mado, River, RoundIcon, RoundTable, S, Seat, card } from '../design';
-import { MedSlot } from '../reminders';
-import { medKey, useStore } from '../store';
+import { useStore } from '../store';
 import { C } from '../theme';
 import { Member } from '../types';
 import { T } from '../ui';
@@ -19,23 +18,11 @@ import { DayDots } from '../design';
 /** Days of sharing before comments, then the family quest, show up in the simple view. */
 export const UNLOCK = { comments: 4, quest: 7 };
 
-const MED_WORD: Record<MedSlot, string> = { breakfast: 'breakfast', lunch: 'lunch', dinner: 'dinner' };
-
-/** The medicine compartment that's due next today, or null when all are done. */
-export function nextMed(prefs: ReturnType<typeof useStore>['prefs'], now = new Date()): MedSlot | null {
-  if (!prefs.meds.on) return null;
-  const left = (['breakfast', 'lunch', 'dinner'] as MedSlot[]).filter((s) => prefs.meds.slots.includes(s) && !prefs.meds.taken.includes(medKey(now, s)));
-  if (!left.length) return null;
-  const h = now.getHours();
-  const due = left.filter((s) => (prefs.times[s] ?? 0) - 1 <= h);
-  return due[due.length - 1] ?? left[0];
-}
-
 /**
  * Home for the person the family looks after. One screen, big type: did you eat, the table, one big button.
  * New things appear as the person settles in. A break and a fasting day change the top of the screen.
  */
-export default function ParentHome({ onAdd, onMe, onMeal, onPerson, onQuest, onMeds }: { onAdd: () => void; onMe: () => void; onMeal: (id: string) => void; onPerson: (id: string) => void; onQuest: () => void; onMeds: () => void }) {
+export default function ParentHome({ onAdd, onMe, onMeal, onPerson, onQuest }: { onAdd: () => void; onMe: () => void; onMeal: (id: string) => void; onPerson: (id: string) => void; onQuest: () => void }) {
   const store = useStore();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -49,7 +36,6 @@ export default function ParentHome({ onAdd, onMe, onMeal, onPerson, onQuest, onM
   const costume = wornCostume(family.costumes, prefs.wear);
   const note = cheers.find((c) => c.toId === me.id && !c.mealId && today.getTime() - new Date(c.date).getTime() < 4 * 86_400_000);
   const from = note ? store.member(note.fromId) : undefined;
-  const med = nextMed(prefs);
   const questOpen = store.questLive && !!store.quest && store.daysShared >= UNLOCK.quest;
   const breakEnds = prefs.breakUntil ? new Date(prefs.breakUntil) : null;
   const w = Math.min(width, 480) - 40;
@@ -171,25 +157,6 @@ export default function ParentHome({ onAdd, onMe, onMeal, onPerson, onQuest, onM
             </View>
           ) : null}
 
-          {!PILOT && prefs.meds.on && prefs.meds.slots.length ? (
-            <Pressable onPress={onMeds} accessibilityRole="button" accessibilityLabel="My medicine week" style={[card, { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 }]}>
-              <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: C.mint, alignItems: 'center', justifyContent: 'center' }}>
-                <Icon name="pill" size={24} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <T w="bold" size={S.body} style={{ lineHeight: 21 }}>
-                  {med ? `Medicine with ${MED_WORD[med]}` : 'Medicine done today'}
-                </T>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                  <Icon name="lock" size={14} color={C.muted} />
-                  <T w="medium" size={S.small} color={C.muted}>
-                    Only you see this
-                  </T>
-                </View>
-              </View>
-              {med ? <BigButton label="Taken" icon="check" kind="mint" height={48} size={S.body} onPress={() => store.toggleMed(new Date(), med)} /> : <Icon name="check" size={24} color={C.leaf} />}
-            </Pressable>
-          ) : null}
         </View>
       </ScrollView>
 

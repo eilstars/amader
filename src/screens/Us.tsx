@@ -49,13 +49,12 @@ function sharedRow(meals: Meal[], id: string, days: Date[]): number[] {
   );
 }
 
-/** The family's week, Mado's wardrobe and the family recipes. Everything else is one tap away. */
+/** The family's week and Mado's wardrobe. Everything else is one tap away. */
 export default function Us({
   onMe,
   onPerson,
   onPast,
   onRecap,
-  onRecipes,
   onMeal,
   onPath,
 }: {
@@ -63,7 +62,6 @@ export default function Us({
   onPerson: (id: string) => void;
   onPast: () => void;
   onRecap: () => void;
-  onRecipes: () => void;
   onMeal: (id: string) => void;
   onPath?: () => void;
 }) {
@@ -71,7 +69,7 @@ export default function Us({
   const insets = useSafeAreaInsets();
   const [refreshing, setRefreshing] = useState(false);
   const [view, setView] = useState<"week" | "feed" | "calendar">("week");
-  const { family, meals, recipes } = store;
+  const { family, meals } = store;
   if (!family) return null;
   const days = weekDays(0);
   const today = startOfDay(new Date());
@@ -386,67 +384,6 @@ export default function Us({
             </ScrollView>
           </View>
 
-          {PILOT ? null : (
-          <View style={card}>
-            <View
-              style={{
-                flexDirection: "row",
-                justifyContent: "space-between",
-                alignItems: "center",
-                marginBottom: 4,
-              }}
-            >
-              <T w="bold" size={S.body}>
-                Family recipes
-              </T>
-              <Pressable
-                onPress={onRecipes}
-                accessibilityRole="button"
-                hitSlop={8}
-              >
-                <T w="bold" size={S.small} color={C.leaf}>
-                  {recipes.length ? "See all" : "Save one"}
-                </T>
-              </Pressable>
-            </View>
-            {recipes.length ? (
-              recipes.slice(0, 3).map((r, i) => (
-                <Pressable
-                  key={r.id}
-                  onPress={onRecipes}
-                  accessibilityRole="button"
-                  style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    gap: 12,
-                    paddingVertical: 8,
-                    borderTopWidth: i ? 1 : 0,
-                    borderTopColor: K.line2,
-                  }}
-                >
-                  <FoodPlate
-                    size={48}
-                    photo={r.photo}
-                    portions={{ grains: 1, protein: 1, veg: 1 }}
-                  />
-                  <View style={{ flex: 1 }}>
-                    <T w="bold" size={S.body} style={{ lineHeight: 20 }}>
-                      {r.title}
-                    </T>
-                    <T w="medium" size={S.small} color={C.muted}>
-                      From {r.from}
-                    </T>
-                  </View>
-                  <Icon name="next" size={20} color={C.muted} />
-                </Pressable>
-              ))
-            ) : (
-              <T w="medium" size={S.small} color={C.muted}>
-                Keep Ammi's dal or Nani's khichdi here so it is never lost.
-              </T>
-            )}
-          </View>
-          )}
         </>
       ) : null}
     </ScrollView>

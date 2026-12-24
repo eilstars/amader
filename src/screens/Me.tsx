@@ -29,7 +29,6 @@ export default function Me({ onClose, onCheckup, onTeach, onPerson, onWidget }: 
   const [addBusy, setAddBusy] = useState(false);
   const [addFailed, setAddFailed] = useState<string | null>(null);
   const [alertsRefused, setAlertsRefused] = useState(false);
-  const [medsRefused, setMedsRefused] = useState(false);
   const [rejoinNote, setRejoinNote] = useState<{ id: string; text: string } | null>(null);
   const { family, me, prefs } = store;
   if (!family || !me) return null;
@@ -300,46 +299,6 @@ export default function Me({ onClose, onCheckup, onTeach, onPerson, onWidget }: 
 
         {PILOT ? null : (
           <>
-        <Eyebrow>Medicine with meals</Eyebrow>
-        <View style={section}>
-          <Toggle
-            title="Remind me to take medicine with meals"
-            help="Like a weekly pill box: a nudge at the meal and a box to tick. Only on this phone. Your family doesn't see it, and Amader never asks what you take."
-            on={prefs.meds.on}
-            onChange={async (on) => setMedsRefused(!(await store.setMeds({ on })) && on)}
-          />
-          {prefs.meds.on ? (
-            <>
-              <T size={14} color={C.muted}>
-                Which meals?
-              </T>
-              <Row gap={8} style={{ flexWrap: 'wrap' }}>
-                {(['breakfast', 'lunch', 'dinner'] as const).map((m) => (
-                  <Pill
-                    key={m}
-                    label={m === 'breakfast' ? 'Breakfast' : m === 'lunch' ? 'Lunch' : 'Dinner'}
-                    on={prefs.meds.slots.includes(m)}
-                    onPress={() => {
-                      const slots = prefs.meds.slots.includes(m) ? prefs.meds.slots.filter((x) => x !== m) : [...prefs.meds.slots, m];
-                      if (slots.length) store.setMeds({ slots });
-                    }}
-                  />
-                ))}
-              </Row>
-              {prefs.ramadan ? (
-                <T size={14} color={C.muted}>
-                  On fasting days, morning medicine moves to before dawn and evening medicine to break fast.
-                </T>
-              ) : null}
-            </>
-          ) : null}
-          {medsRefused ? (
-            <T size={14} color="#8A2942">
-              {Platform.OS === 'web' ? 'The weekly boxes work here. Nudges need the phone app.' : 'Notifications are off for Amader, so the nudge is off. The weekly boxes still work.'}
-            </T>
-          ) : null}
-        </View>
-
         <Eyebrow>Your main grain</Eyebrow>
         <View style={section}>
           <T size={14} color={C.muted}>
@@ -394,7 +353,7 @@ export default function Me({ onClose, onCheckup, onTeach, onPerson, onWidget }: 
           {PILOT ? null : <Btn kind="ghost" icon="hand-left-outline" label="Fix the plate: a quick game" onPress={onTeach} />}
           {confirming ? (
             <View style={{ gap: 8 }}>
-              <T>{store.session?.demo ? 'Leave the sample family?' : 'This removes your meals, notes, recipes and photos for good. Your family will no longer see them.'}</T>
+              <T>{store.session?.demo ? 'Leave the sample family?' : 'This removes your meals, notes and photos for good. Your family will no longer see them.'}</T>
               {deleteFailed ? (
                 <T size={14} color="#8A2942">
                   We couldn't reach the server, so nothing was deleted. Check your connection and try again.

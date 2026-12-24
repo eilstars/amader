@@ -2,13 +2,13 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { cloudBackend, localBackend, webUrl } from './backend';
-import { Backend, Cheer, Family, FamilyDish, Guess, Meal, Member, NewMeal, NewRecipe, Photo, PilotEvent, Recipe, Role, Session, Tick } from './types';
+import { Backend, Cheer, Family, FamilyDish, Guess, Meal, Member, NewMeal, Photo, PilotEvent, Role, Session, Tick } from './types';
 import { Translate, translator } from './i18n';
 import { COSTUME_COST, PathState, clampAmount, familyGrains } from './starch';
 import { setFamilyDishes } from './foods';
 import { QuestProgress, dayKey, questById, questProgress, weekKey } from './quests';
 import { StepId, familyStep, stepQuest } from './week';
-import { MedSlot, pushAddress, syncReminders } from './reminders';
+import { pushAddress, syncReminders } from './reminders';
 import { refreshWidgets } from './widgets';
 import { widgetData } from './widget-data';
 import { DEFAULT_TIMES, MILESTONES, MealTimes, newId, newestFirst, sameDay, slotAt } from './words';
@@ -58,12 +58,6 @@ export interface Prefs {
   /** Tell me when someone in the family shares a meal or comments on mine. */
   familyAlerts: boolean;
   /**
-   * Medicine with meals, like a weekly pill organizer: which meals it goes with, and which
-   * compartments were ticked ("2026-11-23:breakfast"). Kept on this phone only. The family never sees it,
-   * and no medicine names or doses are asked for.
-   */
-  meds: { on: boolean; slots: MedSlot[]; taken: string[] };
-  /**
    * The simple view: one screen, one big button, the family below. Null means "pick for me":
    * on for the person being looked after, off for the person looking after them.
    */
@@ -103,7 +97,6 @@ const DEFAULT_PREFS: Prefs = {
   why: null,
   pledges: [],
   familyAlerts: true,
-  meds: { on: false, slots: [], taken: [] },
   simple: null,
   breakUntil: null,
   celebrated: [],
@@ -126,7 +119,7 @@ function onBreak(p: Prefs, now = new Date()): boolean {
   return !!p.breakUntil && new Date(p.breakUntil).getTime() > now.getTime();
 }
 
-/** What the phone should remind about. A break quiets meal reminders but never the medicine. */
+/** What the phone should remind about. A break quiets all meal reminders. */
 function planFor(p: Prefs, doneToday: Meal['slot'][], today: Date) {
   const resting = onBreak(p, today);
   return {
@@ -138,19 +131,7 @@ function planFor(p: Prefs, doneToday: Meal['slot'][], today: Date) {
     suhoorHour: p.suhoorHour,
     iftarHour: p.iftarHour,
     doneToday,
-    ...medsPlan(p, today),
   };
-}
-
-/** The key for one organizer compartment: a local date and a meal. */
-export function medKey(day: Date, slot: MedSlot): string {
-  const d = new Date(day.getFullYear(), day.getMonth(), day.getDate());
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}:${slot}`;
-}
-
-function medsPlan(p: Prefs, today: Date) {
-  const slots = p.meds.on ? p.meds.slots : [];
-  return { meds: slots, medsDone: slots.filter((x) => p.meds.taken.includes(medKey(today, x))) };
 }
 
 /** Shown at the top of the table when someone in the family just shared, while the app is open. */
@@ -169,7 +150,6 @@ interface Store {
   /** Newest first. */
   meals: Meal[];
   cheers: Cheer[];
-  recipes: Recipe[];
   /** Dishes the family taught Amader (what goes in them). */
   dishes: FamilyDish[];
   me: Member | null;
@@ -197,10 +177,6 @@ interface Store {
   news: News | null;
   clearNews(): void;
   setFamilyAlerts(on: boolean): Promise<boolean>;
-  /** Turns medicine nudges on or off, or changes which meals they go with. Resolves false if the phone refused. */
-  setMeds(change: Partial<Pick<Prefs['meds'], 'on' | 'slots'>>): Promise<boolean>;
-  /** Ticks or unticks one compartment of the week's organizer. */
-  toggleMed(day: Date, slot: MedSlot): void;
   joinFamily(input: { code: string; name: string; role: Role }): Promise<void>;
   loadDemo(): Promise<void>;
   addMeal(input: NewMeal): Promise<Meal>;
@@ -218,8 +194,6 @@ interface Store {
   setPendingAction(action: PendingAction | null): void;
   toggleHeart(mealId: string): void;
   sendCheer(toId: string, text: string, mealId?: string | null): Promise<void>;
-  addRecipe(recipe: NewRecipe): Promise<Recipe>;
-  deleteRecipe(recipeId: string): Promise<void>;
   /** Teaches Amader what goes into a dish, for the whole family. */
   addDish(name: string, parts: FamilyDish['parts']): Promise<void>;
   setGoal(goalFood: string, goalHandfuls: number): void;
@@ -293,7 +267,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [family, setFamily] = useState<Family | null>(null);
   const [meals, setMeals] = useState<Meal[]>([]);
   const [cheers, setCheers] = useState<Cheer[]>([]);
-  const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [dishes, setDishes] = useState<FamilyDish[]>([]);
   // The food database reads the family's own dishes when it judges a plate or writes the doctor summary.
   setFamilyDishes(dishes);
@@ -324,7 +297,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setFamily(data.family);
     setMeals(newestFirst(data.meals));
     setCheers([...data.cheers].sort((a, b) => (a.date < b.date ? 1 : -1)));
-    setRecipes([...data.recipes].sort((a, b) => (a.date < b.date ? 1 : -1)));
     setTicks(data.ticks ?? []);
     setDishes(data.dishes ?? []);
   }, []);
@@ -450,7 +422,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       family,
       meals,
       cheers,
-      recipes,
       dishes,
       me,
       goalFood,
@@ -485,10 +456,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         setPendingCode(null);
       },
       async loadDemo() {
-        // The sample shows the medicine organizer with a few days already ticked.
-        const back = (n: number) => new Date(Date.now() - n * 86_400_000);
-        const taken = [1, 2, 3].flatMap((n) => [medKey(back(n), 'breakfast'), ...(n === 2 ? [] : [medKey(back(n), 'dinner')])]);
-        savePrefs({ onboarded: true, guessOn: true, improveOn: false, meds: { on: true, slots: ['breakfast', 'dinner'], taken } });
+        savePrefs({ onboarded: true, guessOn: true, improveOn: false });
         const s = await localBackend.seedDemo();
         await start(s);
         // The sample family shows what it's like when someone shares: Ammi has a snack a few seconds in.
@@ -526,26 +494,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         await backendFor(session).sendCheer(session.code, cheer);
         setCheers((list) => [cheer, ...list]);
         if (!session.demo) backendFor(session).notifyFamily(session.code, { kind: 'comment', cheerId: cheer.id });
-      },
-
-      async setMeds(change) {
-        const meds = { ...prefsRef.current.meds, ...change };
-        if (meds.on && !meds.slots.length) meds.slots = ['breakfast', 'dinner'];
-        const next = { ...prefsRef.current, meds };
-        const today = new Date();
-        const doneToday = meals.filter((m) => m.memberId === session?.meId && sameDay(new Date(m.date), today)).map((m) => m.slot);
-        const ok = await syncReminders(planFor(next, doneToday, today));
-        // The organizer still works without notifications, so it stays on; only the nudge is missing.
-        savePrefs({ meds });
-        return ok;
-      },
-
-      toggleMed(day, slot) {
-        const key = medKey(day, slot);
-        const taken = prefsRef.current.meds.taken;
-        const next = taken.includes(key) ? taken.filter((k) => k !== key) : [...taken, key];
-        // Keep about two months of ticks.
-        savePrefs({ meds: { ...prefsRef.current.meds, taken: next.sort().slice(-200) } });
       },
 
       news,
@@ -686,37 +634,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         if (!session.demo) backendFor(session).notifyFamily(session.code, { kind: 'comment', cheerId: cheer.id });
       },
 
-      async addRecipe(input) {
-        if (!session) throw new Error('No family yet.');
-        const draft: Recipe = {
-          id: newId(),
-          addedBy: session.meId,
-          title: input.title.trim(),
-          from: input.from.trim(),
-          ingredients: input.ingredients.trim(),
-          steps: input.steps.trim(),
-          story: input.story?.trim() || null,
-          photo: null,
-          voice: null,
-          date: new Date().toISOString(),
-        };
-        const saved = await backendFor(session).addRecipe(session.code, draft, input.photo, input.voice);
-        setRecipes((list) => [saved, ...list]);
-        return saved;
-      },
-
       async addDish(name, parts) {
         if (!session) return;
         const dish: FamilyDish = { id: newId(), addedBy: session.meId, name: name.trim().slice(0, 40), parts: parts.slice(0, 8), date: new Date().toISOString() };
         // Show it straight away; a failed save only means it is asked again next time.
         setDishes((list) => [dish, ...list.filter((d) => d.name.toLowerCase() !== dish.name.toLowerCase())]);
         await backendFor(session).addDish(session.code, dish).catch(() => undefined);
-      },
-
-      async deleteRecipe(recipeId) {
-        if (!session) return;
-        await backendFor(session).deleteRecipe(session.code, recipeId);
-        setRecipes((list) => list.filter((r) => r.id !== recipeId));
       },
 
       setGoal(food, handfuls) {
@@ -758,7 +681,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         setFamily(null);
         setMeals([]);
         setCheers([]);
-        setRecipes([]);
         setDishes([]);
         setTicks([]);
         setCheckup(null);
@@ -848,7 +770,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         await syncReminders(planFor(next, doneToday, today));
       },
     };
-  }, [ready, session, family, meals, cheers, recipes, dishes, ticks, pendingCode, checkupDate, prefs, pendingAction, news, pull, start]);
+  }, [ready, session, family, meals, cheers, dishes, ticks, pendingCode, checkupDate, prefs, pendingAction, news, pull, start]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

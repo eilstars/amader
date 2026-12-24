@@ -195,11 +195,10 @@ Drafts for a lawyer to review are in `legal/`. `python3 scripts/build-legal.py` 
 | --- | --- | --- |
 | Names, meals, portions, hearts | Your Supabase project | Always, once Supabase is connected |
 | Meal photos | Your Supabase project, private bucket | When a photo is shared |
-| Voice notes, notes to family, recipes | Your Supabase project. Voice notes sit in a private `meal-voice` bucket in the family's folder | When the person shares one |
+| Voice notes and notes to family | Your Supabase project. Voice notes sit in a private `meal-voice` bucket in the family's folder | When the person shares one |
 | WhatsApp nudges | WhatsApp, only the text the person chose to send. Amader never stores phone numbers | Only when the person taps the WhatsApp button |
 | Doctor summary PDF | Made on the phone. Goes only where the person sends it | Only when the person taps "Make the PDF" |
 | Meal photos | Anthropic (Claude), through your Supabase function | Only after the person taps "Yes" on the first photo. Asked once, off until then |
-| Hand position in a photo | Nowhere. Worked out on the phone and thrown away, never saved | Never leaves the device |
 | Location | Nowhere. Photos are re-saved before upload, which strips GPS. If that step fails the photo is not used | Never |
 | Family code | Supabase only. Invite links carry it after a `#`, which browsers do not send to the web host or to link previews | |
 | Starch, amount, veg first, path step | Your Supabase project. The family sees them like meals | When a meal is shared or a step is picked |
