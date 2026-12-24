@@ -5,7 +5,7 @@ import { C } from '../theme';
 import { T } from '../ui';
 import { BigButton, DayDots, Face, Icon, K, Mado, Page, S, card } from '../design';
 import { focusMembers } from '../starch';
-import { LEVER_WORD, StepId, familyStep, reportText, stepById, stepDays, weekReport } from '../week';
+import { LEVER_WORD, StepId, familyStep, reportText, stepById, stepDays, suggestedStep, weekReport } from '../week';
 import { sendOnWhatsApp } from '../nudge';
 
 const DAY = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
@@ -50,12 +50,15 @@ export default function SundayReport({ onBack }: { onBack: () => void }) {
   const [who, setWho] = useState<string | null>(people[0]?.id ?? null);
   const current = familyStep(family);
   const [pick, setPick] = useState<StepId | null>(null);
+  const [sent, setSent] = useState(false);
+  const waiting = suggestedStep(family);
+  const parentName = family?.members.find((m) => m.role === 'parent' && m.joined)?.name ?? 'They';
   const person = people.find((p) => p.id === who) ?? people[0];
   if (!family || !person) return null;
 
   const r = weekReport(meals, person.id);
   const before = weekReport(meals, person.id, new Date(), 1);
-  const chosen = stepById(pick ?? current?.id ?? r.suggest)!;
+  const chosen = stepById(pick ?? waiting?.id ?? current?.id ?? r.suggest)!;
   const done = current ? stepDays(current, meals, ticks, person.id, r.days) : null;
   const range = `${short(r.days[0])} – ${short(r.days[6])}`;
   // One family number, never a ranking: nobody in the family is scored against anyone else.
@@ -63,7 +66,7 @@ export default function SundayReport({ onBack }: { onBack: () => void }) {
   const teamPlates = team.reduce((a, x) => a + x.w.plates, 0);
   const teamVeg = team.reduce((a, x) => a + x.w.veg, 0);
   // The options that fit this week, plus the current step so the family can keep it.
-  const options: StepId[] = [...r.options, ...(current && !r.options.includes(current.id) ? [current.id] : [])];
+  const options: StepId[] = [...new Set<StepId>([...r.options, ...(waiting ? [waiting.id] : []), ...(current ? [current.id] : [])])];
   const vs = (now: number, then: number) => (before.plates ? `last week ${then}` : undefined);
 
   return (
@@ -188,13 +191,44 @@ export default function SundayReport({ onBack }: { onBack: () => void }) {
           );
         })}
 
-        <BigButton
-          label={current?.id === chosen.id ? 'Keep this step' : 'Start this step'}
-          onPress={() => {
-            store.setStep(chosen.id);
-            onBack();
-          }}
-        />
+        {store.picksStep ? (
+          <BigButton
+            label={current?.id === chosen.id ? 'Keep this step' : 'Start this step'}
+            onPress={() => {
+              store.setStep(chosen.id);
+              onBack();
+            }}
+          />
+        ) : sent ? (
+          <View style={[card, { backgroundColor: C.mint, flexDirection: 'row', alignItems: 'center', gap: 10 }]}>
+            <Icon name="check" size={22} color={C.leaf} />
+            <T w="medium" size={S.body} color={C.deep} style={{ flex: 1 }}>
+              {parentName} will see it at the top of {parentName === 'They' ? 'their' : 'the'} home screen and can say yes, or pick another.
+            </T>
+          </View>
+        ) : (
+          <>
+            {waiting ? (
+              <T size={S.small} color={C.muted}>
+                Waiting for {parentName} to answer: {waiting.title.toLowerCase()}.
+              </T>
+            ) : null}
+            <BigButton
+              label={current?.id === chosen.id ? 'Keep this step' : `Suggest to ${parentName}`}
+              onPress={() => {
+                if (current?.id === chosen.id) {
+                  onBack();
+                  return;
+                }
+                store.suggestStep(chosen.id);
+                setSent(true);
+              }}
+            />
+            <T size={S.small} color={C.muted} center>
+              {parentName} picks the step. It's their plate.
+            </T>
+          </>
+        )}
         <BigButton label="Send to my siblings" kind="line" icon="whatsapp" onPress={() => sendOnWhatsApp(reportText(person.name, r, chosen))} />
 
         <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center', marginTop: 6 }}>

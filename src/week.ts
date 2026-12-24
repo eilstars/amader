@@ -42,20 +42,50 @@ export const STEPS: Step[] = [
 /** How each lever is named on screen. */
 export const LEVER_WORD: Record<Lever, string> = { less: 'Less', swap: 'Swap', add: 'Add', regular: 'Regular meals', move: 'Move' };
 
-/** The family's step is kept in the family's quest field as "step:<id>", so it syncs without a new column. */
+/**
+ * The family's step is kept in the family's quest field, so it syncs without a new column:
+ * "step:<current>" once the parent has said yes, and "step:<current>/<suggested>" while a caregiver's
+ * suggestion waits for the parent. The parent picks; everyone else can only suggest.
+ */
 const PREFIX = 'step:';
 
 export function stepById(id: string | null | undefined): Step | undefined {
   return STEPS.find((s) => s.id === id);
 }
 
-export function familyStep(family: Pick<Family, 'quest'> | null | undefined): Step | undefined {
+function parts(family: Pick<Family, 'quest'> | null | undefined): [string, string] {
   const q = family?.quest ?? '';
-  return q.startsWith(PREFIX) ? stepById(q.slice(PREFIX.length)) : undefined;
+  if (!q.startsWith(PREFIX)) return ['', ''];
+  const [cur = '', sug = ''] = q.slice(PREFIX.length).split('/');
+  return [cur, sug];
 }
 
+/** The step the family is doing now. A suggestion doesn't count until the parent says yes. */
+export function familyStep(family: Pick<Family, 'quest'> | null | undefined): Step | undefined {
+  return stepById(parts(family)[0]);
+}
+
+/** A step a caregiver suggested that the parent hasn't answered yet. */
+export function suggestedStep(family: Pick<Family, 'quest'> | null | undefined): Step | undefined {
+  const [cur, sug] = parts(family);
+  return sug && sug !== cur ? stepById(sug) : undefined;
+}
+
+/** The parent's choice: it starts now and clears any waiting suggestion. */
 export function stepQuest(id: StepId): string {
   return PREFIX + id;
+}
+
+/** A caregiver's suggestion: the current step keeps going until the parent answers. */
+export function suggestQuest(family: Pick<Family, 'quest'> | null | undefined, id: StepId): string {
+  const cur = parts(family)[0];
+  return cur === id ? PREFIX + cur : `${PREFIX}${cur}/${id}`;
+}
+
+/** The parent says "not this one": the suggestion goes away and the current step stays. */
+export function declineQuest(family: Pick<Family, 'quest'> | null | undefined): string | null {
+  const cur = parts(family)[0];
+  return cur ? PREFIX + cur : null;
 }
 
 /** A plate where rice, roti or another starch is half or more of what Mado saw. */

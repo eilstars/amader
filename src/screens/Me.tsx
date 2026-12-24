@@ -284,7 +284,7 @@ export default function Me({ onClose, onCheckup, onTeach, onPerson, onWidget }: 
           <View style={{ height: 1, backgroundColor: '#EDF0EA', marginVertical: 4 }} />
           <T w="semibold">{store.onBreak ? `Resting until ${prefs.breakUntil ? dayName(new Date(prefs.breakUntil)) : 'later'}` : 'Take a break'}</T>
           <T size={14} color={C.muted}>
-            No meal reminders while you rest. Medicine reminders still come. The family streak waits for you.
+            No meal reminders while you rest. The family streak waits for you.
           </T>
           {store.onBreak ? (
             <Btn kind="ghost" label="End the break" onPress={() => store.takeBreak(null)} />

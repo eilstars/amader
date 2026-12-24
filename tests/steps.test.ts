@@ -57,3 +57,37 @@ test('weekReport reads a real week into options', () => {
   assert.equal(r.suggest, r.options[0]);
   assert.ok(r.options.includes('swap-grain'), `options were ${r.options}`);
 });
+
+import { declineQuest, familyStep, suggestQuest, suggestedStep, stepQuest } from '../src/week';
+
+test('the parent picks: a suggestion waits and does not change the current step', () => {
+  let fam = { quest: stepQuest('veg-first') };
+  fam = { quest: suggestQuest(fam, 'swap-grain') };
+  assert.equal(familyStep(fam)?.id, 'veg-first');
+  assert.equal(suggestedStep(fam)?.id, 'swap-grain');
+  assert.ok(fam.quest.length <= 40);
+  fam = { quest: stepQuest(suggestedStep(fam)!.id) };
+  assert.equal(familyStep(fam)?.id, 'swap-grain');
+  assert.equal(suggestedStep(fam), undefined);
+});
+
+test('a suggestion with no step yet, and saying no to it', () => {
+  let fam: { quest: string | null } = { quest: null };
+  fam = { quest: suggestQuest(fam, 'lunch') };
+  assert.equal(familyStep(fam), undefined);
+  assert.equal(suggestedStep(fam)?.id, 'lunch');
+  fam = { quest: declineQuest(fam) };
+  assert.equal(fam.quest, null);
+  assert.equal(suggestedStep(fam), undefined);
+});
+
+test('suggesting the step already running is not a suggestion', () => {
+  const fam = { quest: suggestQuest({ quest: stepQuest('walk') }, 'walk') };
+  assert.equal(fam.quest, 'step:walk');
+  assert.equal(suggestedStep(fam), undefined);
+});
+
+test('the longest pair of step ids fits the 40 character column', () => {
+  const ids = ['half-rice', 'swap-grain', 'veg-first', 'lunch', 'walk'] as const;
+  for (const a of ids) for (const b of ids) assert.ok(suggestQuest({ quest: stepQuest(a) }, b).length <= 40);
+});

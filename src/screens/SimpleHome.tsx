@@ -11,7 +11,7 @@ import { dayName, fastingToday, greeting, hourText, sameDay } from '../words';
 import { todaysPlate } from './Home';
 import { PILOT } from '../pilot';
 import { PathCard } from './Path';
-import { familyStep, stepDays, weekReport } from '../week';
+import { familyStep, stepDays, suggestedStep, weekReport } from '../week';
 import { dayKey } from '../starch';
 import { DayDots } from '../design';
 
@@ -22,7 +22,7 @@ export const UNLOCK = { comments: 4, quest: 7 };
  * Home for the person the family looks after. One screen, big type: did you eat, the table, one big button.
  * New things appear as the person settles in. A break and a fasting day change the top of the screen.
  */
-export default function ParentHome({ onAdd, onMe, onMeal, onPerson, onQuest }: { onAdd: () => void; onMe: () => void; onMeal: (id: string) => void; onPerson: (id: string) => void; onQuest: () => void }) {
+export default function ParentHome({ onAdd, onMe, onMeal, onPerson, onQuest, onReport }: { onAdd: () => void; onMe: () => void; onMeal: (id: string) => void; onPerson: (id: string) => void; onQuest: () => void; onReport: () => void }) {
   const store = useStore();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -58,7 +58,7 @@ export default function ParentHome({ onAdd, onMe, onMeal, onPerson, onQuest }: {
         Resting until {breakEnds ? dayName(breakEnds) : 'later'}
       </T>
       <T size={S.body} color={C.deep} center>
-        No meal reminders. Medicine reminders still come.
+        No meal reminders. Your family can see you are resting.
       </T>
     </View>
   ) : fasting ? (
@@ -103,7 +103,7 @@ export default function ParentHome({ onAdd, onMe, onMeal, onPerson, onQuest }: {
       </T>
       {PILOT ? (
         <View style={{ marginTop: 8 }}>
-          <StepCard />
+          <StepCard onReport={onReport} />
         </View>
       ) : questOpen && store.quest ? (
         <Pressable onPress={onQuest} accessibilityRole="button" accessibilityLabel={`${store.quest.quest.name}. Open the quest`}>
@@ -183,20 +183,90 @@ export default function ParentHome({ onAdd, onMe, onMeal, onPerson, onQuest }: {
   );
 }
 
-/** The family's one step this week, for the parent: big words and one tap on days they did it. */
-function StepCard() {
+/**
+ * The family's one step, for the parent. The parent is the one who picks it: a caregiver's suggestion waits
+ * here for a yes or a no. Then big words, the week's days, and one tap on days they did it.
+ */
+function StepCard({ onReport }: { onReport: () => void }) {
   const store = useStore();
   const step = familyStep(store.family);
+  const offer = suggestedStep(store.family);
   const me = store.me;
-  if (!step || !me) return null;
+  if (!me) return null;
+  if (offer) {
+    return (
+      <View style={[card, { backgroundColor: K.white, gap: 10 }]}>
+        <T w="bold" size={S.small} color={C.leaf}>
+          Your family suggests a step
+        </T>
+        <T w="bold" size={24} style={{ lineHeight: 30 }}>
+          {offer.title}
+        </T>
+        <T size={S.body} color={C.deep}>
+          {offer.how}
+        </T>
+        <BigButton label="Let's try it" icon="check" height={56} size={S.body} onPress={() => store.setStep(offer.id)} />
+        <View style={{ alignItems: 'center', gap: 12 }}>
+          <Pressable onPress={onReport} accessibilityRole="button" hitSlop={8}>
+            <T w="bold" size={S.small} color={C.deep} style={{ textDecorationLine: 'underline' }}>
+              See other steps
+            </T>
+          </Pressable>
+          <Pressable onPress={() => store.declineStep()} accessibilityRole="button" hitSlop={8}>
+            <T w="bold" size={S.small} color={C.muted} style={{ textDecorationLine: 'underline' }}>
+              {step ? `Keep ${step.title.toLowerCase()}` : 'Not now'}
+            </T>
+          </Pressable>
+        </View>
+      </View>
+    );
+  }
+  if (!step && store.daysShared < 3) {
+    // The first days are just for sharing. A step is picked once there's a week to look at.
+    return (
+      <View style={[card, { backgroundColor: K.white, gap: 4 }]}>
+        <T w="bold" size={S.small} color={C.leaf}>
+          Your first week
+        </T>
+        <T w="bold" size={S.title} style={{ lineHeight: 27 }}>
+          Just share your plates
+        </T>
+        <T size={S.body} color={C.deep}>
+          On Sunday, Mado shows your week and you pick one small step.
+        </T>
+      </View>
+    );
+  }
+  if (!step) {
+    return (
+      <Pressable onPress={onReport} accessibilityRole="button" style={[card, { backgroundColor: K.white, gap: 6, flexDirection: 'row', alignItems: 'center' }]}>
+        <View style={{ flex: 1, gap: 4 }}>
+          <T w="bold" size={S.small} color={C.leaf}>
+            One small step this week
+          </T>
+          <T w="bold" size={S.title} style={{ lineHeight: 27 }}>
+            See your week and pick one
+          </T>
+        </View>
+        <Icon name="next" size={22} color={C.muted} />
+      </Pressable>
+    );
+  }
   const days = weekReport(store.meals, me.id).days;
   const done = stepDays(step, store.meals, store.ticks, me.id, days);
   const today = store.ticks.some((t) => t.memberId === me.id && t.kind === step.id && t.day === dayKey(new Date()));
   return (
     <View style={[card, { backgroundColor: K.white, gap: 10 }]}>
-      <T w="bold" size={S.small} color={C.leaf}>
-        Our family's step this week
-      </T>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <T w="bold" size={S.small} color={C.leaf}>
+          Our family's step this week
+        </T>
+        <Pressable onPress={onReport} accessibilityRole="button" hitSlop={8}>
+          <T w="bold" size={S.small} color={C.deep} style={{ textDecorationLine: 'underline' }}>
+            My week
+          </T>
+        </Pressable>
+      </View>
       <T w="bold" size={24} style={{ lineHeight: 30 }}>
         {step.title}
       </T>

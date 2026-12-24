@@ -53,6 +53,10 @@ export default function Main({ openCamera }: { openCamera: boolean }) {
       setOver('add');
       return;
     }
+    if (action.kind === 'report') {
+      setOver('report');
+      return;
+    }
     setTab('table');
     store
       .addMeal({ slot: slotAt(new Date(), store.prefs.times, fastingToday(store.prefs)), photo: null, portions: { grains: action.handfuls, protein: 0, veg: 0 }, chosenBy: 'tap' })
@@ -82,11 +86,11 @@ export default function Main({ openCamera }: { openCamera: boolean }) {
     <View style={{ flex: 1, backgroundColor: C.rice }}>
       <FadeUp k={simple ? 'simple' : tab} style={{ flex: 1 }} distance={8}>
         {simple ? (
-          <ParentHome onAdd={() => setOver('add')} onMe={() => setOver('me')} onMeal={setMealId} onPerson={person} onQuest={() => setOver('quest')} />
+          <ParentHome onAdd={() => setOver('add')} onMe={() => setOver('me')} onMeal={setMealId} onPerson={person} onQuest={() => setOver('quest')} onReport={() => setOver('report')} />
         ) : tab === 'table' ? (
           <Home onAdd={() => setOver('add')} onMeal={setMealId} onPerson={person} onQuest={() => setOver('quest')} onRecap={() => setOver({ week: new Date().getDay() === 1 ? 1 : 0 })} onReport={() => setOver('report')} />
         ) : (
-          <Us onMe={() => setOver('me')} onPerson={person} onPast={() => setOver('past')} onRecap={() => setOver({ week: 0 })} onMeal={setMealId} onPath={() => setOver('path')} />
+          <Us onMe={() => setOver('me')} onPerson={person} onPast={() => setOver('past')} onRecap={() => setOver(PILOT ? 'report' : { week: 0 })} onMeal={setMealId} onPath={() => setOver('path')} />
         )}
       </FadeUp>
 

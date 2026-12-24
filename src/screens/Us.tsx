@@ -292,6 +292,8 @@ export default function Us({
             <Icon name="next" size={20} color={C.muted} />
           </Pressable>
 
+          {/* Costumes bought with grains are a "Later" feature: v1 has one progress system, the family's weekly step. */}
+          {PILOT ? null : (
           <View
             style={{ backgroundColor: C.mint, borderRadius: 24, padding: 16 }}
           >
@@ -383,7 +385,7 @@ export default function Us({
               </Pressable>
             </ScrollView>
           </View>
-
+          )}
         </>
       ) : null}
     </ScrollView>

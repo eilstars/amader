@@ -96,6 +96,9 @@ alter table public.meals add column if not exists dairy int check (dairy between
 alter table public.meals add column if not exists created_at timestamptz not null default now();
 -- Family quests: this week's theme (null means the app picks by week) and Puti's costumes the family has earned.
 alter table public.families add column if not exists quest text check (quest is null or char_length(quest) <= 24);
+-- v1: the quest field also holds a caregiver's step suggestion waiting for the parent ("step:veg-first/swap-grain"), so allow 40.
+alter table public.families drop constraint if exists families_quest_check;
+alter table public.families add constraint families_quest_check check (quest is null or char_length(quest) <= 40);
 alter table public.families add column if not exists costumes text[] not null default '{}' check (cardinality(costumes) <= 40);
 
 -- Real-life quest ticks that a photo can't show, like "we walked after dinner". One per person, day and kind.

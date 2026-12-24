@@ -7,7 +7,7 @@ import { Translate, translator } from './i18n';
 import { COSTUME_COST, PathState, clampAmount, familyGrains } from './starch';
 import { setFamilyDishes } from './foods';
 import { QuestProgress, dayKey, questById, questProgress, weekKey } from './quests';
-import { StepId, familyStep, stepQuest } from './week';
+import { StepId, declineQuest, familyStep, stepQuest, suggestQuest } from './week';
 import { pushAddress, syncReminders } from './reminders';
 import { refreshWidgets } from './widgets';
 import { widgetData } from './widget-data';
@@ -62,7 +62,7 @@ export interface Prefs {
    * on for the person being looked after, off for the person looking after them.
    */
   simple: boolean | null;
-  /** "Take a break": meal reminders stay quiet until this time. Medicine nudges keep going. */
+  /** "Take a break": meal reminders stay quiet until this time. */
   breakUntil: string | null;
   /** Quest celebrations already shown on this phone, as "week:quest". */
   celebrated: string[];
@@ -120,9 +120,22 @@ function onBreak(p: Prefs, now = new Date()): boolean {
 }
 
 /** What the phone should remind about. A break quiets all meal reminders. */
-function planFor(p: Prefs, doneToday: Meal['slot'][], today: Date) {
+/**
+ * The Sunday note. A caregiver who asked to hear when family shares gets "Ammi's week is ready"; the person looked
+ * after, with reminders on, gets a gentle note that the family's week is in. Nobody else gets one.
+ */
+function weeklyFor(p: Prefs, family: Family | null, meId: string | undefined): { title: string; body: string } | null {
+  const me = family?.members.find((m) => m.id === meId);
+  if (!family || !me || onBreak(p, new Date())) return null;
+  if (me.role === 'parent') return p.reminderOn ? { title: 'Your week is in', body: "See your week and pick one small step for the family." } : null;
+  const parent = family.members.find((m) => m.role === 'parent' && m.joined && m.id !== me.id);
+  return parent && p.familyAlerts ? { title: `${parent.name}'s week is ready`, body: 'See it in plain words, and suggest one small step.' } : null;
+}
+
+function planFor(p: Prefs, doneToday: Meal['slot'][], today: Date, weekly: { title: string; body: string } | null = null) {
   const resting = onBreak(p, today);
   return {
+    weekly,
     on: p.reminderOn && !resting,
     nudges: p.nudgesOn && !resting,
     times: p.times,
@@ -219,7 +232,14 @@ interface Store {
   setQuest(id: string): void;
   tickQuest(on: boolean): void;
   /** Pick next week's one step for the whole family (from the Sunday report). */
+  /** The parent picks the step (or a family with no parent at the table). */
   setStep(id: StepId): void;
+  /** A caregiver suggests a step; the parent says yes or no on their home screen. */
+  suggestStep(id: StepId): void;
+  /** The parent says "not this one" to a suggestion. */
+  declineStep(): void;
+  /** Whether this person picks the step, or can only suggest it. */
+  picksStep: boolean;
   /** I did the family's step today (or take it back). */
   tickStep(on: boolean): void;
   /** The quest is done: Mado gets the costume and this phone stops celebrating. */
@@ -246,7 +266,7 @@ interface Store {
   claimRejoin(token: string): Promise<boolean>;
 }
 
-export type PendingAction = { kind: 'add' } | { kind: 'quick'; handfuls: number };
+export type PendingAction = { kind: 'add' } | { kind: 'report' } | { kind: 'quick'; handfuls: number };
 
 const Ctx = createContext<Store | null>(null);
 
@@ -377,7 +397,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     // The table is re-read every 15 seconds. Only touch reminders and widgets when something they show has changed,
     // otherwise the phone would re-plan a week of reminders and redraw the widget four times a minute.
     const widget = widgetData({ family, meals, meId: session.meId }, today);
-    const plan = planFor(prefs, doneToday, today);
+    const plan = planFor(prefs, doneToday, today, weeklyFor(prefs, family, session.meId));
     const remindKey = JSON.stringify([plan, today.toDateString()]);
     const widgetKey = JSON.stringify(widget);
     if (remindKey !== lastSync.current.remind) {
@@ -537,7 +557,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         const next = { ...prefsRef.current, ...change };
         const today = new Date();
         const doneToday = meals.filter((m) => m.memberId === session?.meId && sameDay(new Date(m.date), today)).map((m) => m.slot);
-        const ok = await syncReminders(planFor(next, doneToday, today));
+        const ok = await syncReminders(planFor(next, doneToday, today, weeklyFor(next, family, session?.meId)));
         // If the phone said no, keep the times but show the reminders as off.
         savePrefs(ok ? change : { ...change, reminderOn: false, nudgesOn: false });
         return ok;
@@ -705,6 +725,19 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         setFamily({ ...family, quest });
         backendFor(session).setQuest(session.code, quest).catch(() => pull(session));
       },
+      suggestStep(id) {
+        if (!session || !family) return;
+        const quest = suggestQuest(family, id);
+        setFamily({ ...family, quest });
+        backendFor(session).setQuest(session.code, quest).catch(() => pull(session));
+      },
+      declineStep() {
+        if (!session || !family) return;
+        const quest = declineQuest(family);
+        setFamily({ ...family, quest });
+        backendFor(session).setQuest(session.code, quest).catch(() => pull(session));
+      },
+      picksStep: me?.role === 'parent' || !(family?.members ?? []).some((m) => m.role === 'parent' && m.joined),
       tickStep(on) {
         const step = familyStep(family);
         if (!session || !step) return;
@@ -767,7 +800,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         const today = new Date();
         const doneToday = meals.filter((m) => m.memberId === session?.meId && sameDay(new Date(m.date), today)).map((m) => m.slot);
         savePrefs({ breakUntil });
-        await syncReminders(planFor(next, doneToday, today));
+        await syncReminders(planFor(next, doneToday, today, weeklyFor(next, family, session?.meId)));
       },
     };
   }, [ready, session, family, meals, cheers, dishes, ticks, pendingCode, checkupDate, prefs, pendingAction, news, pull, start]);

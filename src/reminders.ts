@@ -14,6 +14,8 @@ export interface ReminderPlan {
   iftarHour: number;
   /** Meals already shared today, so their reminders are skipped. */
   doneToday: Slot[];
+  /** The Sunday evening "the week is ready" note that brings the family to the report. Null for none. */
+  weekly?: { title: string; body: string } | null;
 }
 
 const AFTER: Record<string, string[]> = {
@@ -43,7 +45,7 @@ export async function syncReminders(plan: ReminderPlan): Promise<boolean> {
   try {
     const N = await import('expo-notifications');
     await N.cancelAllScheduledNotificationsAsync();
-    if (!plan.on && !plan.nudges) return true;
+    if (!plan.on && !plan.nudges && !plan.weekly) return true;
 
     const current = await N.getPermissionsAsync();
     const granted = current.granted || (await N.requestPermissionsAsync()).granted;
@@ -89,6 +91,17 @@ export async function syncReminders(plan: ReminderPlan): Promise<boolean> {
         // Somewhere between 3:00 and 5:30 PM, different every day, so it feels like a friend checking in.
         const minutes = 15 * 60 + Math.floor(Math.random() * 150);
         if (!(day === 0 && plan.doneToday.includes('snack'))) await schedule(at(minutes / 60), SURPRISE[(day + minutes) % SURPRISE.length]);
+      }
+    }
+    if (plan.weekly) {
+      // The coming Sunday at 6 PM (today, if it's Sunday before 6). Planned again each time, like the rest.
+      const days = (7 - now.getDay()) % 7;
+      const sunday = new Date(now.getFullYear(), now.getMonth(), now.getDate() + days, 18, 0, 0);
+      if (sunday > now) {
+        await N.scheduleNotificationAsync({
+          content: { title: plan.weekly.title, body: plan.weekly.body, data: { url: 'amader://report' } },
+          trigger: { type: N.SchedulableTriggerInputTypes.DATE, date: sunday, channelId: 'did-you-eat' },
+        });
       }
     }
     return true;

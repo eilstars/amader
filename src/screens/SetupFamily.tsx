@@ -5,7 +5,6 @@ import { useStore } from '../store';
 import { C } from '../theme';
 import { Row, T, field } from '../ui';
 import { BigButton, Dropdown, Icon, Mado, RoundIcon, S, card } from '../design';
-import { HomeDays } from './HomeDays';
 import { PolicyLinks } from '../legal';
 
 const HELPERS = ['Sister', 'Brother', 'Husband or wife', 'Cousin', 'Aunt', 'Uncle', 'Friend', 'Other'];
@@ -23,7 +22,8 @@ export default function SetupFamily({ onBack }: { onBack: () => void }) {
   const [step, setStep] = useState(0);
   const [people, setPeople] = useState<Person[]>([{ name: '', relation: null }]);
   const [myName, setMyName] = useState('');
-  const [homeDays, setHomeDays] = useState<number[]>([]);
+  // v1 is for families who live apart. Living together comes later, so no "which days are you home" question.
+  const homeDays: number[] = [];
   // Others at the table who aren't looked after: siblings, a spouse, a cousin who helps.
   const [helpers, setHelpers] = useState<Person[]>([]);
   const [adult, setAdult] = useState(false);
@@ -109,12 +109,6 @@ export default function SetupFamily({ onBack }: { onBack: () => void }) {
       body: (
         <View style={{ gap: 14 }}>
           <TextInput value={myName} onChangeText={setMyName} placeholder="Your name" placeholderTextColor="#9AA79F" style={field} autoCapitalize="words" maxLength={24} autoFocus />
-          <View style={[card, { padding: 14, gap: 10 }]}>
-            <T w="bold" size={S.body}>
-              Which days are you home with {them}?
-            </T>
-            <HomeDays value={homeDays} onChange={setHomeDays} />
-          </View>
           <View style={[card, { padding: 14, gap: 10 }]}>
             <T w="bold" size={S.body}>
               Anyone else at the table?

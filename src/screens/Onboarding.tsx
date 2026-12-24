@@ -79,7 +79,7 @@ export default function Onboarding() {
           <Question
             icon="book"
             title="Teach Mado your food"
-            text="Keep your plate photos so Mado learns the dishes from your kitchen. Your saved plates also fill the summary you can show your doctor."
+            text="Keep your plate photos so Mado learns the dishes from your kitchen and reads your plates better."
             fine="Only your own photos. You can stop and remove them any time in Settings."
             value={learn}
             onChange={setLearn}

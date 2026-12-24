@@ -28,6 +28,9 @@ import { T } from '../ui';
 import { slotAt } from '../words';
 import StarchHelp from './StarchHelp';
 import { pickFromGuess } from '../guess';
+import { familyStep, stepDays, weekReport } from '../week';
+import { familyStreak } from '../game';
+import { DayDots } from '../design';
 
 const SLOTS: Slot[] = ['breakfast', 'lunch', 'dinner', 'snack'];
 const SLOT_ICON: Record<string, IconName> = { breakfast: 'sun', lunch: 'sun', dinner: 'moon', snack: 'cup' };
@@ -77,7 +80,9 @@ export default function StarchLog({ onClose, onPath }: { onClose: () => void; on
 
   const state = pathOf(family, meId);
   const stop = STOPS[state.level];
-  const askVeg = state.level >= 2;
+  // "Vegetables first?" is asked only while that is the family's step, at dinner, where it counts.
+  const familyNow = familyStep(family);
+  const askVeg = familyNow?.id === 'veg-first' && slot === 'dinner';
   const usual = usualFor(meals, meId, starch);
   const others = (family?.members ?? []).filter((m) => m.id !== meId && m.joined).map((m) => m.name);
   const askGuess = store.cloud && !store.session?.demo && store.prefs.guessOn === null;
@@ -157,7 +162,7 @@ export default function StarchLog({ onClose, onPath }: { onClose: () => void; on
     }
   }
 
-  if (saved) return <Saved grains={saved.grains} others={others} onPath={onPath} onClose={onClose} />;
+  if (saved) return <Saved others={others} onClose={onClose} />;
 
   const pick = guess ? pickFromGuess(guess) : null;
   // After a photo was read (or failed), Mado always says something: its guess, or what to tap.
@@ -236,16 +241,17 @@ export default function StarchLog({ onClose, onPath }: { onClose: () => void; on
             </View>
           </View>
         ) : null}
+        {/* The photo is the main way in: one snap, Mado reads it, one tap to share. Tapping it in is the fallback. */}
         {photo ? null : (
           <View style={{ flexDirection: 'row', gap: 10 }}>
-            <BigButton label={t('takePhoto')} icon="camera" kind="mint" onPress={() => takePhoto(true)} style={{ flex: 1 }} height={56} size={17} />
-            <RoundIcon name="image" onPress={() => takePhoto(false)} label={t('choosePhoto')} bg={C.mint} size={56} />
+            <BigButton label={t('photoFirst')} icon="camera" onPress={() => takePhoto(true)} style={{ flex: 1 }} height={72} size={19} />
+            <RoundIcon name="image" onPress={() => takePhoto(false)} label={t('choosePhoto')} bg={C.mint} size={72} />
           </View>
         )}
 
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <T w="bold" size={S.title}>
-            {t('whichStarch')}
+          <T w="bold" size={S.title} style={{ flex: 1 }}>
+            {photo ? t('whichStarch') : t('orTapIt')}
           </T>
           <Pressable
             onPress={() => {
@@ -376,14 +382,19 @@ function StarchTile({ id, label, on, onPress }: { id: StarchId; label: string; o
   );
 }
 
-function Saved({ grains, others, onPath, onClose }: { grains: number; others: string[]; onPath: () => void; onClose: () => void }) {
+/**
+ * After sharing: who will see it, the family's points, and how this week's step is going, so every plate
+ * ties back to the one thing the family is working on. Nothing else to learn here.
+ */
+function Saved({ others, onClose }: { others: string[]; onClose: () => void }) {
   const store = useStore();
-  const { t, lang, meals, family } = store;
+  const { t, meals, ticks, family } = store;
   const insets = useSafeAreaInsets();
   const meId = store.me?.id ?? '';
-  const state = pathOf(family, meId);
-  const progress = useMemo(() => pathProgress(meals, meId, state), [meals, meId, state]);
-  const stop = STOPS[state.level];
+  const step = familyStep(family);
+  const done = step ? stepDays(step, meals, ticks, meId, weekReport(meals, meId).days) : null;
+  // The family streak: days in a row everyone at the table shared something. Freezes keep it through a missed day.
+  const streak = familyStreak(meals, (family?.members ?? []).filter((m) => m.joined).map((m) => m.id));
   useEffect(() => {
     // Close by itself after a while, so a parent who puts the phone down comes back to the home screen.
     const timer = setTimeout(onClose, 20_000);
@@ -402,29 +413,30 @@ function Saved({ grains, others, onPath, onClose }: { grains: number; others: st
           {t('willSee', { names: others.join(', ') })}
         </T>
       ) : null}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.mint, borderRadius: 999, paddingHorizontal: 18, paddingVertical: 8 }}>
-        <Icon name="sparkle" size={22} color={C.leaf} />
-        <T w="bold" size={20} color={C.deep}>
-          {t('grainsPlus', { n: grains })}
-        </T>
-      </View>
-      {stop !== 'usual' && stop !== 'easy' ? (
+      {streak > 1 ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.mint, borderRadius: 999, paddingHorizontal: 18, paddingVertical: 8 }}>
+          <Icon name="sparkle" size={22} color={C.leaf} />
+          <T w="bold" size={20} color={C.deep}>
+            {t('familyDays', { n: streak })}
+          </T>
+        </View>
+      ) : null}
+      {step && done ? (
         <View style={[card, { width: '100%', gap: 10 }]}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
-            <T w="bold" size={S.body}>
-              {stop === 'veg' ? t('stopVeg') : t('stepLine', { amount: state.step !== null ? digits(halves(state.step), lang) : '' })}
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
+            <T w="bold" size={S.body} style={{ flex: 1 }}>
+              {step.title}
             </T>
-            <T size={S.small} color={C.muted}>
-              {t('daysOf', { n: progress.done, m: progress.need })}
+            <T w="bold" size={S.small} color={C.deep}>
+              {done.filter(Boolean).length} of 7
             </T>
           </View>
-          <WeekDots week={progress.week} />
+          <DayDots values={done} size={22} gap={10} />
         </View>
       ) : null}
       <View style={{ flex: 1 }} />
       <View style={{ width: '100%', gap: 10, paddingBottom: insets.bottom + 16 }}>
-        <BigButton label={t('seePath')} icon="next" onPress={onPath} height={60} />
-        <BigButton label={t('done')} kind="line" onPress={onClose} height={52} size={17} />
+        <BigButton label={t('done')} icon="check" onPress={onClose} height={60} />
       </View>
     </View>
   );

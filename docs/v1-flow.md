@@ -1,0 +1,48 @@
+# Amader v1: how people move through the app
+
+Two people, two phones. The caregiver (adult child, the one who pays) sets things up. The person they look
+after (the parent) shares plates. Every screen should answer "what do I do next?" for the person holding it.
+
+## 1. Caregiver's first five minutes
+
+1. Pick a language.
+2. Welcome: "Set a family table".
+3. Who are you looking after? Name + relation (more than one person is allowed).
+4. What do they call you? Optional siblings. 18+ and terms.
+5. **Bring Ammi to the table** (`InviteStart`): what happens next in 3 lines, a WhatsApp invite per person,
+   the family code, and one question: tell me when Ammi shares a plate. Ends on Home, not the camera.
+6. Home, before Ammi joins: a "Waiting for Ammi" card with "Send the invite again". The table shows
+   "1 of 2 at the table".
+
+## 2. Parent's first five minutes
+
+1. Taps the WhatsApp link. Language.
+2. Join: code and name already filled in. "Agree and join".
+3. Three questions (Mado reads plates, teach Mado, reminders). Each needs a yes or skip.
+4. "Share my first plate" opens the plate screen. "Snap my plate" is the big button; tapping it in is the fallback.
+5. Mado reads the photo. Only what Mado is sure of is filled in; the rest says "tap it below".
+6. Shared: who will see it, the family streak, and this week's step if there is one. "Done" goes home.
+7. Home (simple view): "Your first week: just share your plates" until 3 days of plates.
+
+## 3. Every day
+
+- Parent: reminder "Did you eat?" > plate screen > shared > home. If there is a step, one tap on "We had
+  vegetables first" (or the plate counts it by itself).
+- Caregiver: "Ammi just shared lunch" > Home shows Ammi today with Mado's line > tap the plate > heart.
+
+## 4. Every Sunday
+
+1. 6 PM note on the caregiver's phone: "Ammi's week is ready" (if they said yes to family notes). The parent
+   gets "Your week is in" if reminders are on.
+2. Caregiver opens the report: the week in plain words, the family total, and up to 3 steps that fit
+   (Less, Swap, Add, picked by rules).
+3. Caregiver taps **Suggest to Ammi**. The parent picks the step; nobody picks for them.
+4. Parent's home shows "Your family suggests a step" with "Let's try it", "See other steps", or keep the
+   current one. The parent can also open "My week" and pick a step themselves.
+5. The new step shows on both homes, on the shared screen after each plate, and in the next report.
+
+## Rules for any new screen
+
+- One main button, and it is the next step in this file.
+- Nothing empty: if a card has nothing to show yet, say what it is waiting for and what to do.
+- One progress system: the family's weekly step (plus the family streak). No second path or points to learn.

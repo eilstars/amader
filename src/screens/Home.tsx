@@ -13,8 +13,8 @@ import { BigButton, Chip, Face, Icon, K, Mado, River, RoundTable, S, Seat, card 
 import { greeting, sameDay } from '../words';
 import { PILOT } from '../pilot';
 import { focusMembers } from '../starch';
-import { familyStep, stepDays, weekReport } from '../week';
-import { GoalCard, TodayCard } from './Today';
+import { familyStep, stepDays, suggestedStep, weekReport } from '../week';
+import { GoalCard, TodayCard, WaitingCard } from './Today';
 
 /** Today's newest plate for a person, if they shared one. */
 export function todaysPlate(meals: ReturnType<typeof useStore>['meals'], id: string) {
@@ -88,6 +88,7 @@ export function ReportCard({ onOpen }: { onOpen: () => void }) {
   if (!person || person.id === store.me?.id) return null;
   const r = weekReport(store.meals, person.id);
   const step = familyStep(store.family);
+  const offer = suggestedStep(store.family);
   const done = step ? stepDays(step, store.meals, store.ticks, person.id, r.days).filter(Boolean).length : 0;
   const sunday = new Date().getDay() === 0;
   return (
@@ -106,13 +107,17 @@ export function ReportCard({ onOpen }: { onOpen: () => void }) {
           {r.also}
         </T>
       ) : null}
-      {step ? (
+      {offer ? (
+        <T w="medium" size={S.small} color={C.deep}>
+          Waiting for {person.name} to say yes: {offer.title.toLowerCase()}
+        </T>
+      ) : step ? (
         <T w="medium" size={S.small} color={C.deep}>
           This week: {step.title.toLowerCase()} · {done} of 7 days
         </T>
       ) : (
         <T w="medium" size={S.small} color={C.deep}>
-          Pick one step for the family to try
+          {store.picksStep ? 'Pick one step for the family to try' : `Suggest one small step for ${person.name}`}
         </T>
       )}
     </Pressable>
@@ -177,6 +182,7 @@ export default function Home({ onAdd, onMeal, onPerson, onQuest, onRecap, onRepo
     >
       {PILOT ? (
         <View style={{ backgroundColor: C.mint, borderBottomLeftRadius: 28, borderBottomRightRadius: 28, paddingTop: insets.top + 14, paddingHorizontal: 16, paddingBottom: 16, gap: 10 }}>
+          <WaitingCard />
           <TodayCard onMeal={onMeal} />
         </View>
       ) : (
@@ -197,10 +203,10 @@ export default function Home({ onAdd, onMeal, onPerson, onQuest, onRecap, onRepo
           center={
             <>
               <T w="bold" size={S.display} color={C.deep} style={{ lineHeight: 34 }}>
-                {ate} of {joined.length}
+                {joined.length < family.members.length ? `${joined.length} of ${family.members.length}` : `${ate} of ${joined.length}`}
               </T>
               <T w="medium" size={S.small} color={C.muted}>
-                {joined.length < family.members.length ? 'here so far' : 'ate today'}
+                {joined.length < family.members.length ? 'at the table' : 'ate today'}
               </T>
             </>
           }
