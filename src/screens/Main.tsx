@@ -8,24 +8,22 @@ import { amountText, fastingToday, slotAt } from '../words';
 import { PageHead, T } from '../ui';
 import { Icon, IconName, RoundIcon, S, Sheet } from '../design';
 import { WidgetCard } from './Widget';
-import AddMeal from './AddMeal';
 import Me from './Me';
 import Teach from './Teach';
 import Checkup from './Checkup';
 import Learn from './Learn';
-import Recipes from './Recipes';
 import Home from './Home';
 import ParentHome, { UNLOCK } from './SimpleHome';
 import MealSheet from './MealSheet';
 import QuestRiver, { Celebration } from './QuestRiver';
 import Us, { PastWeeks, Person, WeekRecap } from './Us';
-import MedsPage from './MedsPage';
 import StarchLog from './StarchLog';
 import Path from './Path';
+import Paywall from './Paywall';
 import SundayReport from './SundayReport';
 import { PILOT } from '../pilot';
 
-type Over = 'report' | 'add' | 'path' | 'me' | 'checkup' | 'teach' | 'widget' | 'cards' | 'quest' | 'past' | 'meds' | 'recipes' | { person: string } | { week: number } | null;
+type Over = 'report' | 'plan' | 'add' | 'path' | 'me' | 'checkup' | 'teach' | 'widget' | 'cards' | 'quest' | 'past' | { person: string } | { week: number } | null;
 type Tab = 'table' | 'us';
 
 /**
@@ -54,6 +52,10 @@ export default function Main({ openCamera }: { openCamera: boolean }) {
     store.setPendingAction(null);
     if (action.kind === 'add') {
       setOver('add');
+      return;
+    }
+    if (action.kind === 'report') {
+      setOver('report');
       return;
     }
     setTab('table');
@@ -85,11 +87,11 @@ export default function Main({ openCamera }: { openCamera: boolean }) {
     <View style={{ flex: 1, backgroundColor: C.rice }}>
       <FadeUp k={simple ? 'simple' : tab} style={{ flex: 1 }} distance={8}>
         {simple ? (
-          <ParentHome onAdd={() => setOver('add')} onMe={() => setOver('me')} onMeal={setMealId} onPerson={person} onQuest={() => setOver('quest')} onMeds={() => setOver('meds')} />
+          <ParentHome onAdd={() => setOver('add')} onMe={() => setOver('me')} onMeal={setMealId} onPerson={person} onQuest={() => setOver('quest')} onReport={() => setOver('report')} />
         ) : tab === 'table' ? (
-          <Home onAdd={() => setOver('add')} onMeal={setMealId} onPerson={person} onQuest={() => setOver('quest')} onRecap={() => setOver({ week: new Date().getDay() === 1 ? 1 : 0 })} onReport={() => setOver('report')} />
+          <Home onAdd={() => setOver('add')} onMeal={setMealId} onPerson={person} onQuest={() => setOver('quest')} onRecap={() => setOver({ week: new Date().getDay() === 1 ? 1 : 0 })} onReport={() => setOver('report')} onPlan={() => setOver('plan')} />
         ) : (
-          <Us onMe={() => setOver('me')} onPerson={person} onPast={() => setOver('past')} onRecap={() => setOver({ week: 0 })} onRecipes={() => setOver('recipes')} onMeal={setMealId} onPath={() => setOver('path')} />
+          <Us onMe={() => setOver('me')} onPerson={person} onPast={() => setOver('past')} onRecap={() => setOver(PILOT ? 'report' : { week: 0 })} onMeal={setMealId} onPath={() => setOver('path')} />
         )}
       </FadeUp>
 
@@ -165,10 +167,11 @@ export default function Main({ openCamera }: { openCamera: boolean }) {
       <Modal visible={over !== null} animationType="slide" onRequestClose={close} presentationStyle="fullScreen">
         <View style={{ flex: 1, backgroundColor: C.rice, alignItems: 'center' }}>
           <View style={{ flex: 1, width: '100%', maxWidth: 480 }}>
-            {over === 'add' ? PILOT ? <StarchLog onClose={close} onPath={() => setOver('path')} /> : <AddMeal onClose={close} /> : null}
+            {over === 'add' ? <StarchLog onClose={close} onPath={() => setOver('path')} /> : null}
             {over === 'report' ? <SundayReport onBack={close} /> : null}
+            {over === 'plan' ? <Paywall onDone={close} /> : null}
             {over === 'path' || (PILOT && over === 'quest') ? <Path onBack={close} /> : null}
-            {over === 'me' ? <Me onClose={close} onCheckup={() => setOver('checkup')} onTeach={() => setOver('teach')} onPerson={person} onWidget={() => setOver('widget')} /> : null}
+            {over === 'me' ? <Me onClose={close} onCheckup={() => setOver('checkup')} onTeach={() => setOver('teach')} onPerson={person} onWidget={() => setOver('widget')} onPlan={() => setOver('plan')} /> : null}
             {over === 'widget' ? (
               <View style={{ flex: 1 }}>
                 <PageHead title="Home screen widget" onBack={() => setOver('me')} />
@@ -187,15 +190,6 @@ export default function Main({ openCamera }: { openCamera: boolean }) {
             {over === 'checkup' ? <Checkup onClose={close} /> : null}
             {over === 'quest' && !PILOT ? <QuestRiver onBack={close} onAdd={() => setOver('add')} onCards={() => setOver('cards')} /> : null}
             {over === 'past' ? <PastWeeks onBack={close} onWeek={(n) => setOver({ week: n })} /> : null}
-            {over === 'meds' ? <MedsPage onBack={close} onSettings={() => setOver('me')} /> : null}
-            {over === 'recipes' ? (
-              <View style={{ flex: 1 }}>
-                <Recipes />
-                <View style={{ position: 'absolute', right: 16, top: insets.top + 12 }}>
-                  <RoundIcon name="close" onPress={close} label="Close" />
-                </View>
-              </View>
-            ) : null}
             {over && typeof over === 'object' && 'week' in over ? <WeekRecap offset={over.week} onBack={close} onQuest={() => setOver('quest')} /> : null}
             {over && typeof over === 'object' && 'person' in over ? <Person memberId={over.person} onBack={close} onMeal={setMealId} /> : null}
           </View>

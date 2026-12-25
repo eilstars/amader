@@ -14,20 +14,9 @@ export interface ReminderPlan {
   iftarHour: number;
   /** Meals already shared today, so their reminders are skipped. */
   doneToday: Slot[];
-  /** Meals the person takes medicine with, if they turned that on. */
-  meds?: MedSlot[];
-  /** Medicine already marked taken today. */
-  medsDone?: MedSlot[];
+  /** The Sunday evening "the week is ready" note that brings the family to the report. Null for none. */
+  weekly?: { title: string; body: string } | null;
 }
-
-/** The compartments of a weekly pill organizer that go with meals. */
-export type MedSlot = 'breakfast' | 'lunch' | 'dinner';
-
-const MEDS: Record<MedSlot, string[]> = {
-  breakfast: ['Breakfast time. Medicine with it? Tap when it is done.', 'Good morning! Your morning medicine goes with breakfast.'],
-  lunch: ['Lunch time. Medicine with lunch? Tap when it is done.'],
-  dinner: ['Dinner time. Medicine with dinner? Tap when it is done.', 'Evening medicine goes with dinner tonight.'],
-};
 
 const AFTER: Record<string, string[]> = {
   breakfast: ['Good morning! What was breakfast?', 'Show the family your breakfast. One photo is enough.'],
@@ -56,8 +45,7 @@ export async function syncReminders(plan: ReminderPlan): Promise<boolean> {
   try {
     const N = await import('expo-notifications');
     await N.cancelAllScheduledNotificationsAsync();
-    const meds = plan.meds ?? [];
-    if (!plan.on && !plan.nudges && !meds.length) return true;
+    if (!plan.on && !plan.nudges && !plan.weekly) return true;
 
     const current = await N.getPermissionsAsync();
     const granted = current.granted || (await N.requestPermissionsAsync()).granted;
@@ -99,19 +87,21 @@ export async function syncReminders(plan: ReminderPlan): Promise<boolean> {
           await schedule(at(hours), lines[(day + Math.floor(hours)) % lines.length]);
         }
       }
-      // Medicine goes with the meal, so the nudge comes at the meal time itself, before "Did you eat?".
-      // In Ramadan, morning medicine moves to suhoor and evening medicine to iftar.
-      for (const slot of meds) {
-        if (day === 0 && plan.medsDone?.includes(slot)) continue;
-        const hours = plan.ramadan ? (slot === 'breakfast' ? plan.suhoorHour : slot === 'dinner' ? plan.iftarHour : null) : plan.times[slot];
-        if (hours === null) continue;
-        const lines = MEDS[slot];
-        await schedule(at(hours), lines[day % lines.length], 'Medicine with your meal');
-      }
       if (plan.nudges && !plan.ramadan) {
         // Somewhere between 3:00 and 5:30 PM, different every day, so it feels like a friend checking in.
         const minutes = 15 * 60 + Math.floor(Math.random() * 150);
         if (!(day === 0 && plan.doneToday.includes('snack'))) await schedule(at(minutes / 60), SURPRISE[(day + minutes) % SURPRISE.length]);
+      }
+    }
+    if (plan.weekly) {
+      // The coming Sunday at 6 PM (today, if it's Sunday before 6). Planned again each time, like the rest.
+      const days = (7 - now.getDay()) % 7;
+      const sunday = new Date(now.getFullYear(), now.getMonth(), now.getDate() + days, 18, 0, 0);
+      if (sunday > now) {
+        await N.scheduleNotificationAsync({
+          content: { title: plan.weekly.title, body: plan.weekly.body, data: { url: 'amader://report' } },
+          trigger: { type: N.SchedulableTriggerInputTypes.DATE, date: sunday, channelId: 'did-you-eat' },
+        });
       }
     }
     return true;

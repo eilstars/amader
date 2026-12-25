@@ -39,6 +39,10 @@ create table if not exists public.families (
 alter table public.families add column if not exists folder uuid not null default gen_random_uuid();
 create unique index if not exists families_folder on public.families (folder);
 
+-- The family's plan. Only the store webhook (service role) writes these; phones can read them, never change them.
+alter table public.families add column if not exists paid_until timestamptz;
+alter table public.families add column if not exists plan text check (plan is null or char_length(plan) <= 80);
+
 create table if not exists public.members (
   id uuid primary key default gen_random_uuid(),
   family_code text not null references public.families (code) on delete cascade,
@@ -96,6 +100,9 @@ alter table public.meals add column if not exists dairy int check (dairy between
 alter table public.meals add column if not exists created_at timestamptz not null default now();
 -- Family quests: this week's theme (null means the app picks by week) and Puti's costumes the family has earned.
 alter table public.families add column if not exists quest text check (quest is null or char_length(quest) <= 24);
+-- v1: the quest field also holds a caregiver's step suggestion waiting for the parent ("step:veg-first/swap-grain"), so allow 40.
+alter table public.families drop constraint if exists families_quest_check;
+alter table public.families add constraint families_quest_check check (quest is null or char_length(quest) <= 40);
 alter table public.families add column if not exists costumes text[] not null default '{}' check (cardinality(costumes) <= 40);
 
 -- Real-life quest ticks that a photo can't show, like "we walked after dinner". One per person, day and kind.
@@ -111,6 +118,8 @@ create index if not exists ticks_family_day on public.ticks (family_code, day de
 
 -- Where to send "Mom shared lunch". Only the server reads it: no one in the family can select it.
 alter table public.members add column if not exists push_token text check (push_token is null or char_length(push_token) <= 200);
+-- A break the person took ("resting until Sunday"). The family sees it, so a quiet week reads as rest, not worry.
+alter table public.members add column if not exists resting_until timestamptz;
 
 -- Notes between family members: "You're doing great, Ammi!"
 create table if not exists public.cheers (
@@ -179,6 +188,32 @@ create table if not exists public.recognitions (
 );
 create index if not exists recognitions_user on public.recognitions (user_id, at);
 alter table public.recognitions enable row level security;
+
+-- What reading photos costs, as one row per day and model. No person, family or photo in it:
+-- just counts, so the AI bill per family can be checked against the $1 a month target.
+--   select day, model, photos, input_tokens, output_tokens from ai_costs order by day desc;
+create table if not exists public.ai_costs (
+  day date not null default current_date,
+  model text not null,
+  photos integer not null default 0,
+  input_tokens bigint not null default 0,
+  output_tokens bigint not null default 0,
+  primary key (day, model)
+);
+alter table public.ai_costs enable row level security;
+revoke all on public.ai_costs from anon, authenticated;
+
+create or replace function public.note_ai_cost(p_model text, p_in integer, p_out integer)
+returns void language sql security definer set search_path = public as $$
+  insert into public.ai_costs (day, model, photos, input_tokens, output_tokens)
+  values (current_date, left(p_model, 40), 1, greatest(p_in, 0), greatest(p_out, 0))
+  on conflict (day, model) do update
+    set photos = ai_costs.photos + 1,
+        input_tokens = ai_costs.input_tokens + excluded.input_tokens,
+        output_tokens = ai_costs.output_tokens + excluded.output_tokens;
+$$;
+revoke all on function public.note_ai_cost(text, integer, integer) from public, anon, authenticated;
+grant execute on function public.note_ai_cost(text, integer, integer) to service_role;
 
 -- "Help improve Amader". Off by default. A row is only written for a person who turned it on,
 -- one row per meal: what the app guessed and what the person said it really was.
@@ -466,6 +501,11 @@ begin
       where id = v_me;
     return json_build_object('code', v_code, 'me_id', v_me);
   end if;
+  -- Someone with this name already sits here: most likely the same person on a new phone. A second seat
+  -- would split their meals in two, so send them to the new-phone link instead.
+  if exists (select 1 from public.members where family_code = v_code and joined and lower(name) = lower(trim(coalesce(p_name, '')))) then
+    raise exception 'SAME_NAME';
+  end if;
   if (select count(*) from public.members where user_id = auth.uid()) >= 5 then
     raise exception 'This phone is already in the most families allowed.';
   end if;
@@ -501,11 +541,28 @@ begin
 end;
 $$;
 
+-- After signing in with email on a new phone: which tables this sign-in sits at, newest first.
+create or replace function public.my_seats()
+returns json language sql stable security definer set search_path = public as $$
+  select coalesce(json_agg(json_build_object('code', family_code, 'me_id', id) order by created_at desc), '[]'::json)
+  from public.members where user_id = auth.uid()
+$$;
+
 -- Saves where this phone gets notifications. Only for the caller's own seat.
 create or replace function public.save_push_token(p_member uuid, p_token text)
 returns void language plpgsql security definer set search_path = public as $$
 begin
   update public.members set push_token = nullif(trim(p_token), '') where id = p_member and user_id = auth.uid();
+end;
+$$;
+
+-- Starts or ends a break, for the caller's own seat only. At most two weeks, so a break can't hide someone for good.
+create or replace function public.set_resting(p_member uuid, p_until timestamptz)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  update public.members
+    set resting_until = case when p_until is null or p_until <= now() then null else least(p_until, now() + interval '14 days') end
+    where id = p_member and user_id = auth.uid();
 end;
 $$;
 
@@ -535,6 +592,10 @@ revoke execute on function public.add_person(text, text, text) from public, anon
 revoke execute on function public.save_push_token(uuid, text) from public, anon;
 grant execute on function public.add_person(text, text, text) to authenticated;
 grant execute on function public.save_push_token(uuid, text) to authenticated;
+revoke execute on function public.set_resting(uuid, timestamptz) from public, anon;
+grant execute on function public.set_resting(uuid, timestamptz) to authenticated;
+revoke execute on function public.my_seats() from public, anon;
+grant execute on function public.my_seats() to authenticated;
 revoke execute on function public.check_code_tries() from public, anon, authenticated;
 grant execute on function public.my_family_codes() to authenticated;
 grant execute on function public.meal_family(uuid) to authenticated;
@@ -617,7 +678,7 @@ grant select on public.families to authenticated;
 grant update (goal_food, goal_handfuls, quest, costumes) on public.families to authenticated;
 grant select, insert, delete on public.ticks to authenticated;
 -- Not user_id: family members never need each other's sign-in ids.
-grant select (id, family_code, name, role, tint, joined, created_at) on public.members to authenticated;
+grant select (id, family_code, name, role, tint, joined, created_at, resting_until) on public.members to authenticated;
 grant select, insert, delete on public.meals to authenticated;
 grant select, insert, delete on public.hearts to authenticated;
 grant select, insert, delete on public.examples to authenticated;

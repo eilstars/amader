@@ -9,7 +9,7 @@ import { T } from '../ui';
 import { PolicyLinks } from '../legal';
 
 /** The first screen: the AMADER fish, the question every family asks, and three ways in. */
-export default function Welcome({ onSetup, onJoin, onTeach }: { onSetup: () => void; onJoin: () => void; onTeach: () => void }) {
+export default function Welcome({ onSetup, onJoin, onTeach , onNewPhone}: { onSetup: () => void; onJoin: () => void; onTeach: () => void ; onNewPhone: () => void }) {
   const store = useStore();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -52,6 +52,11 @@ export default function Welcome({ onSetup, onJoin, onTeach }: { onSetup: () => v
       <View style={{ paddingHorizontal: 20, gap: 10, maxWidth: 480, width: '100%', alignSelf: 'center' }}>
         <BigButton label="Set a family table" icon="table" onPress={onSetup} />
         <BigButton label="I have an invite" icon="people" kind="line" onPress={onJoin} />
+        <Pressable onPress={onNewPhone} accessibilityRole="button" hitSlop={8} style={{ alignSelf: 'center', paddingVertical: 4 }}>
+          <T w="bold" size={S.body} color={C.deep} style={{ textDecorationLine: 'underline' }}>
+            Had Amader on another phone?
+          </T>
+        </Pressable>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 6, paddingHorizontal: 4 }}>
           <Pressable
             disabled={busy}

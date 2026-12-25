@@ -1,7 +1,7 @@
 -- Privacy and data-flow checks for supabase/schema.sql, run against a throwaway local Postgres (16+).
 -- It stubs Supabase's auth and storage, loads the schema twice, then acts as different phones.
 -- Run from the repo root:  psql -q -f supabase/tests/privacy-test.sql
--- Lines marked "must fail next" should be followed by an ERROR. Everything else should say t or the row count it names.
+-- Lines marked "must fail next" should be followed by an ERROR (16 in all). Everything else should say t or the row count it names.
 
 drop database if exists amtest;
 create database amtest;
@@ -51,6 +51,25 @@ set test.uid = '55555555-5555-5555-5555-555555555555';
 select 'T7 claim works', public.claim_rejoin(:'tok') is not null;
 select 'T8 new phone can delete the old phone''s photo (1 row)';
 delete from storage.objects where name like '%a1.jpg';
+-- A second phone tries to join as "ammi" again: refused, so her meals aren't split over two seats
+set test.uid = '66666666-6666-6666-6666-666666666666';
+select 'T8b same name as someone already at the table (must fail next)';
+select public.join_family(:'code', 'ammi', 'parent');
+set test.uid = '11111111-1111-1111-1111-111111111111';
+select 'T8c no second Ammi seat', (select count(*) from members where lower(name) = 'ammi') = 1;
+-- Breaks: Ammi can rest her own seat, nobody else's, and never for more than two weeks
+set test.uid = '55555555-5555-5555-5555-555555555555';
+select public.set_resting(:'ammi'::uuid, now() + interval '60 days');
+select 'T8d break capped at two weeks', resting_until <= now() + interval '14 days 1 minute' from members where id = :'ammi';
+set test.uid = '11111111-1111-1111-1111-111111111111';
+select public.set_resting(:'ammi'::uuid, null);
+select 'T8e someone else cannot end her break', resting_until is not null from members where id = :'ammi';
+-- Plans: phones can read the plan date but never set it; my_seats finds a sign-in's own seat only
+set test.uid = '11111111-1111-1111-1111-111111111111';
+select 'T8f a phone cannot give itself a plan (must fail next)';
+update families set paid_until = now() + interval '1 year';
+select 'T8g my_seats lists only my own seat', (public.my_seats()::json->0->>'me_id') = :'me' and json_array_length(public.my_seats()) = 1;
+select 'T8h plan date is readable by the family', (select count(*) from families where paid_until is null) = 1;
 -- outsider
 set test.uid = '99999999-9999-9999-9999-999999999999';
 select 'T9 outsider sees nothing', (select count(*) from meals), (select count(*) from members), (select count(*) from families), (select count(*) from hearts), (select count(*) from cheers), (select count(*) from storage.objects);
@@ -67,7 +86,15 @@ select * from code_tries;
 select 'T12 phones cannot call internal helpers (2 failures next)';
 select public.random_code(8);
 select * from public.stale_families(now());
+select 'T12b phones cannot read or add to the AI cost totals (2 failures next)';
+select * from ai_costs;
+select public.note_ai_cost('claude-opus-5-5', 100, 10);
 reset role;
+set role service_role;
+select public.note_ai_cost('claude-opus-5-5', 1200, 300);
+select public.note_ai_cost('claude-opus-5-5', 800, 200);
+reset role;
+select 'T12c the function adds up one row per day and model', photos = 2 and input_tokens = 2000 and output_tokens = 500 from ai_costs where model = 'claude-opus-5-5';
 select 'T13 dataset takes halves', (insert_ok) from (select true as insert_ok) x;
 insert into dataset (id, goal_food, handfuls, chosen_by, shared_month) values (gen_random_uuid(), 'Rice', 2.5, 'tap', '2026-11');
 select 'T14 metrics label is not the code', family <> :'code' and length(family) = 8 from pilot_metrics;

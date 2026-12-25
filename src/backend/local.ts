@@ -1,6 +1,6 @@
 import { itemsFromLine } from '../dishes';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Backend, Cheer, Family, FamilyDish, Meal, Member, Photo, Recipe, Session, Tick, Voice } from '../types';
+import { Backend, Cheer, Family, FamilyDish, Meal, Member, Photo, Session, Tick, Voice } from '../types';
 import { CODE_LENGTH, newId } from '../words';
 
 const FAMILY = 'amader.family';
@@ -34,7 +34,7 @@ export const localBackend: Backend & { seedDemo(): Promise<Session>; clear(): Pr
   async createFamily({ myName, parentName, goalFood, goalHandfuls, myRole }) {
     const me: Member = { id: newId(), name: myName, role: myRole ?? 'child', tint: 1, joined: true };
     const parent: Member = { id: newId(), name: parentName, role: 'parent', tint: 0, joined: false };
-    const family: Family = { code: newCode(), members: [parent, me], goalFood, goalHandfuls };
+    const family: Family = { code: newCode(), members: [parent, me], goalFood, goalHandfuls, createdAt: new Date().toISOString() };
     await write(FAMILY, family);
     await write(MEALS, []);
     await write(CHEERS, []);
@@ -58,6 +58,37 @@ export const localBackend: Backend & { seedDemo(): Promise<Session>; clear(): Pr
 
   // On this phone only there is no one else to tell.
   async savePushToken() {},
+
+  async exportMine(code, meId) {
+    const data = await localBackend.load(code);
+    return { meals: (data?.meals ?? []).filter((m) => m.memberId === meId), cheers: data?.cheers ?? [], ticks: data?.ticks ?? [] };
+  },
+
+  async accountEmail() {
+    return null;
+  },
+
+  async saveEmail() {
+    throw new Error('Saving an email needs the family to be online.');
+  },
+
+  async confirmEmail() {
+    throw new Error('Saving an email needs the family to be online.');
+  },
+
+  async sendSignInCode() {
+    throw new Error('Signing in needs the family to be online.');
+  },
+
+  async signInWithCode() {
+    return null;
+  },
+
+  async setResting(_code, meId, until) {
+    const family = await read<Family>(FAMILY);
+    if (!family) return;
+    await write(FAMILY, { ...family, members: family.members.map((m) => (m.id === meId ? { ...m, restingUntil: until } : m)) });
+  },
   async notifyFamily() {},
 
   async joinFamily({ code, name, role }) {
@@ -73,7 +104,6 @@ export const localBackend: Backend & { seedDemo(): Promise<Session>; clear(): Pr
     if (!family) return null;
     let meals = (await read<Meal[]>(MEALS)) ?? [];
     const cheers = (await read<Cheer[]>(CHEERS)) ?? [];
-    const recipes = (await read<Recipe[]>(RECIPES)) ?? [];
     const ticks = (await read<Tick[]>(TICKS)) ?? [];
     const dishes = (await read<FamilyDish[]>(DISHES)) ?? [];
     const withPhotos = meals.filter((m) => m.photo === 'stored');
@@ -82,7 +112,7 @@ export const localBackend: Backend & { seedDemo(): Promise<Session>; clear(): Pr
       const byId = new Map(pairs.map(([key, value]) => [key.slice(PHOTO.length), value]));
       meals = meals.map((m) => (m.photo === 'stored' ? { ...m, photo: byId.get(m.id) ?? null } : m));
     }
-    return { family, meals, cheers, recipes, ticks, dishes };
+    return { family, meals, cheers, ticks, dishes };
   },
 
   async setPath(_code, memberId, state) {
@@ -167,7 +197,7 @@ export const localBackend: Backend & { seedDemo(): Promise<Session>; clear(): Pr
         sample: true,
       };
     }
-    return { dish: 'Chicken curry with rice', starch: 'Rice', starchAmount: 2.5, parts: { grain: 58, veg: 12, protein: 25, other: 5 }, amount: 2.5, protein: 1, veg: 0.5, dishes: [{ name: 'Rice', kind: 'base', amount: 2.5 }, { name: 'Chicken curry', kind: 'main', amount: 1 }, { name: 'Cucumber and tomato', kind: 'side', amount: 0.5 }], sample: true };
+    return { dish: 'Chicken curry with rice', starch: 'Rice', starchAmount: 2.5, parts: { grain: 58, veg: 12, protein: 25, other: 5 }, amount: 2.5, protein: 1, veg: 0.5, dishes: [{ name: 'Rice', kind: 'base', amount: 2.5 }, { name: 'Chicken curry', kind: 'main', amount: 1 }, { name: 'Cucumber and tomato', kind: 'side', amount: 0.5 }], sure: { starch: true, amount: true, shares: true }, sample: true };
   },
 
   async setHeart(mealId, memberId, on) {
@@ -190,28 +220,6 @@ export const localBackend: Backend & { seedDemo(): Promise<Session>; clear(): Pr
     await write(DISHES, [dish, ...dishes.filter((d) => d.name.toLowerCase() !== dish.name.toLowerCase())]);
   },
 
-  async addRecipe(_code, recipe, photo, voice) {
-    const recipes = (await read<Recipe[]>(RECIPES)) ?? [];
-    const saved: Recipe = {
-      ...recipe,
-      photo: photo ? (photo.base64 ? `data:image/jpeg;base64,${photo.base64}` : photo.uri) : null,
-      voice: voice?.uri ?? null,
-    };
-    recipes.push(saved);
-    try {
-      await write(RECIPES, recipes);
-    } catch {
-      // Phone storage is full: keep the words, drop the picture.
-      recipes[recipes.length - 1] = { ...saved, photo: null };
-      await write(RECIPES, recipes);
-    }
-    return saved;
-  },
-
-  async deleteRecipe(_code, recipeId) {
-    const recipes = (await read<Recipe[]>(RECIPES)) ?? [];
-    await write(RECIPES, recipes.filter((r) => r.id !== recipeId));
-  },
 
   async setGoal(_code, goalFood, goalHandfuls) {
     const family = await read<Family>(FAMILY);
@@ -240,14 +248,14 @@ export const localBackend: Backend & { seedDemo(): Promise<Session>; clear(): Pr
     await AsyncStorage.multiRemove(keys.filter((k) => k === FAMILY || k === MEALS || k === CHEERS || k === RECIPES || k === TICKS || k === DISHES || k === 'amader.widget' || k.startsWith(PHOTO)));
   },
 
-  /** A made-up family with three weeks of meals, notes and a recipe, for showing the app. */
+  /** A made-up family with three weeks of meals and notes, for showing the app. */
   async seedDemo() {
     await this.clear();
     const ammi: Member = { id: newId(), name: 'Ammi', role: 'parent', tint: 0, joined: true };
     const nadia: Member = { id: newId(), name: 'Rumi', role: 'child', tint: 1, joined: true };
     const tanvir: Member = { id: newId(), name: 'Tanvir', role: 'child', tint: 2, joined: true };
     const abbu: Member = { id: newId(), name: 'Abbu', role: 'parent', tint: 3, joined: true };
-    const family: Family = { code: 'SAMPLE24', members: [ammi, abbu, nadia, tanvir], goalFood: 'Rice', goalHandfuls: 2, quest: 'step:veg-first', costumes: ['garland'] };
+    const family: Family = { code: 'SAMPLE24', members: [ammi, abbu, nadia, tanvir], goalFood: 'Rice', goalHandfuls: 2, quest: 'step:veg-first', costumes: ['garland'], createdAt: new Date(Date.now() - 11 * 86_400_000).toISOString() };
     const meals: Meal[] = [];
     const now = new Date();
     const at = (back: number, hour: number, minute: number) =>
@@ -278,7 +286,11 @@ export const localBackend: Backend & { seedDemo(): Promise<Session>; clear(): Pr
           Object.assign(m, { withIds: [abbu.id, nadia.id], note: 'Dinner at home, all of us' });
           meals.push({ ...meal(abbu, back, 20, 'dinner', back), date: at(back, 20, 40), dish: m.dish, sameAs: m.id, withIds: [ammi.id, nadia.id], handfuls: 3, protein: 1, veg: 1, hearts: [] });
         }
-        if (back === 0 && now.getHours() < 20) continue;
+        if (back === 0 && now.getHours() < 20) {
+          // Today's table is never empty in the sample: Ammi has shared breakfast an hour ago.
+          if (now.getHours() >= 6) meals.push(meal(ammi, 0, Math.min(9, now.getHours() - 1), 'breakfast', 7, { hearts: [nadia.id] }));
+          continue;
+        }
         meals.push(m);
       }
       // Ammi skips lunch now and then: the Sunday report should show it.
@@ -286,8 +298,6 @@ export const localBackend: Backend & { seedDemo(): Promise<Session>; clear(): Pr
       if (back % 2 === 0 && back > 0) meals.push(meal(abbu, back, 13, 'lunch', back + 1, { hearts: [ammi.id] }));
       if (back !== 3 && back !== 9 && back > 0) meals.push(meal(nadia, back, 12, 'lunch', back + 4, { hearts: [ammi.id] }));
       if (back % 3 !== 0 && back > 0) meals.push(meal(tanvir, back, 19, 'dinner', back + 2, { hearts: back % 4 === 0 ? [ammi.id] : [] }));
-      // Today's table is never empty in the sample: Ammi has shared breakfast an hour ago.
-      if (back === 0 && now.getHours() >= 6) meals.push(meal(ammi, 0, Math.min(9, now.getHours() - 1), 'breakfast', 7, { hearts: [nadia.id] }));
       if (back === 4) meals.push(meal(ammi, back, 16, 'snack', 0, { dish: 'Chai and two biscuits', handfuls: 0, protein: 0, veg: 0, parts: null, note: 'With Shila Auntie', withOthers: 'Shila Auntie' }));
       if (back === 6) meals.push(meal(tanvir, back, 21, 'dinner', 1, { dish: 'Wedding dawat', party: true, handfuls: 3, protein: 2, veg: 0, note: "Rafi bhai's walima" }));
     }
@@ -304,20 +314,6 @@ export const localBackend: Backend & { seedDemo(): Promise<Session>; clear(): Pr
       { id: newId(), fromId: nadia.id, toId: ammi.id, text: "You're doing great, Ammi! 12 days in a row.", date: at(0, 9, 5) },
       { id: newId(), fromId: tanvir.id, toId: ammi.id, text: 'That fish curry looked so good. Save me some?', date: at(1, 21, 0) },
       { id: newId(), fromId: ammi.id, toId: nadia.id, text: 'Eat properly, not just coffee!', date: at(2, 8, 30) },
-    ];
-    const recipes: Recipe[] = [
-      {
-        id: newId(),
-        addedBy: nadia.id,
-        title: 'Nani\'s bhuna khichuri',
-        from: 'Nani',
-        ingredients: '2 cups rice\n1 cup moong dal\n1 onion, sliced\n2 green chillies\n1 tsp turmeric\nGhee\nSalt',
-        steps: 'Dry roast the moong dal until it smells nutty.\nWash the rice and dal together.\nFry the onion in ghee until golden, add chillies and turmeric.\nAdd rice and dal, fry for two minutes.\nAdd four cups of hot water and salt. Cover and cook on low.',
-        story: 'Nani made this every time it rained in Sylhet. Ammi says the secret is roasting the dal properly.',
-        photo: null,
-        voice: null,
-        date: at(5, 18, 0),
-      },
     ];
     // Starch-first: Ammi logged her usual (about 3 handfuls of rice) for a week, then chose 2½ six days ago.
     const stepSince = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 5);
@@ -342,7 +338,6 @@ export const localBackend: Backend & { seedDemo(): Promise<Session>; clear(): Pr
     await write(FAMILY, family);
     await write(MEALS, meals);
     await write(CHEERS, cheers);
-    await write(RECIPES, recipes);
     // Walk Week is under way: Ammi walked after dinner every day so far, Abbu and Tanvir some days.
     const ticks: Tick[] = [];
     for (let back = 0; back < 7; back++) {

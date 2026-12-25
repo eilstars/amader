@@ -5,6 +5,7 @@ import { C } from '../theme';
 import { T } from '../ui';
 import { Icon, K, Mado, S, card } from '../design';
 import { focusMembers } from '../starch';
+import { sendOnWhatsApp } from '../nudge';
 import { GOAL_DINNERS, familyStep, goalWeek, plateLine, todayMeals } from '../week';
 
 /** The parent the family is looking after, from a caregiver's phone. Null on the parent's own phone. */
@@ -121,5 +122,46 @@ export function GoalCard({ onOpen }: { onOpen: () => void }) {
         </View>
       )}
     </Pressable>
+  );
+}
+
+/**
+ * Until the person looked after joins, the caregiver's home says what it's waiting for and what to do about it,
+ * instead of empty cards. Gone the moment they join.
+ */
+export function WaitingCard() {
+  const store = useStore();
+  const me = store.me;
+  const waiting = (store.family?.members ?? []).filter((m) => m.role === 'parent' && !m.joined && m.id !== me?.id);
+  const anyJoined = (store.family?.members ?? []).some((m) => m.role === 'parent' && m.joined && m.id !== me?.id);
+  if (!me || me.role === 'parent' || !waiting.length || anyJoined || store.session?.demo) return null;
+  const who = waiting[0];
+  return (
+    <View style={[card, { backgroundColor: K.white, gap: 10 }]}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <Mado width={48} mood="hello" />
+        <View style={{ flex: 1 }}>
+          <T w="bold" size={S.small} color={C.leaf}>
+            Waiting for {who.name}
+          </T>
+          <T w="bold" size={S.title} style={{ lineHeight: 26 }}>
+            {who.name} needs to tap your invite once
+          </T>
+        </View>
+      </View>
+      <T size={S.body} color={C.muted}>
+        Then {who.name}'s plates show up here the moment they're shared. Most people join after a quick call: "I sent you a link, tap it."
+      </T>
+      <Pressable
+        onPress={() => sendOnWhatsApp(store.inviteFor(who.name))}
+        accessibilityRole="button"
+        style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 52, borderRadius: 26, backgroundColor: C.leaf }}
+      >
+        <Icon name="whatsapp" size={20} color={C.white} />
+        <T w="bold" size={S.body} color={C.white}>
+          Send the invite again
+        </T>
+      </Pressable>
+    </View>
   );
 }

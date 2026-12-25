@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useStore } from '../store';
+import { SameNameError, useStore } from '../store';
 import { C } from '../theme';
 import { Role } from '../types';
 import { Row, Soft, T, field } from '../ui';
@@ -10,7 +10,7 @@ import { PolicyLinks } from '../legal';
 import { CODE_LENGTH, cleanCode, spacedCode } from '../words';
 
 /** The whole setup for the person being looked after: a code, a name that is usually already filled in, one button. */
-export default function Join({ onBack, onJoined }: { onBack: () => void; onJoined: () => void }) {
+export default function Join({ onBack, onJoined, onNewPhone }: { onBack: () => void; onJoined: () => void; onNewPhone: () => void }) {
   const store = useStore();
   const insets = useSafeAreaInsets();
   const [code, setCode] = useState(store.pendingCode ?? '');
@@ -24,6 +24,8 @@ export default function Join({ onBack, onJoined }: { onBack: () => void; onJoine
   const [unknown, setUnknown] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Set when someone with this name already sits at the table: probably them, on a new phone.
+  const [taken, setTaken] = useState<string | null>(null);
 
   // Once the code is complete, look up who sent it and fill in the name for them.
   useEffect(() => {
@@ -67,6 +69,11 @@ export default function Join({ onBack, onJoined }: { onBack: () => void; onJoine
       await store.joinFamily({ code, name: name.trim(), role });
       onJoined();
     } catch (e) {
+      if (e instanceof SameNameError) {
+        setTaken(e.who);
+        setBusy(false);
+        return;
+      }
       setError(e instanceof Error ? e.message : 'Something went wrong. Please try again.');
       setBusy(false);
     }
@@ -123,7 +130,7 @@ export default function Join({ onBack, onJoined }: { onBack: () => void; onJoine
               ))}
             </Row>
           ) : null}
-          <TextInput value={name} onChangeText={setName} placeholder="Ammi" placeholderTextColor="#9AA79F" style={field} autoCapitalize="words" maxLength={24} />
+          <TextInput value={name} onChangeText={(v) => (setName(v), setTaken(null))} placeholder="Ammi" placeholderTextColor="#9AA79F" style={field} autoCapitalize="words" maxLength={24} />
         </View>
 
         <View style={{ gap: 8 }}>
@@ -142,6 +149,17 @@ export default function Join({ onBack, onJoined }: { onBack: () => void; onJoine
           </T>
         </Soft>
 
+        {taken ? (
+          <View style={{ backgroundColor: C.mint, borderRadius: 20, padding: 16, gap: 8 }}>
+            <T w="bold" size={18} color={C.deep}>
+              {taken} is already at this table
+            </T>
+            <T size={15} color={C.deep}>
+              New phone? Ask your family for a new-phone link and all your meals come back. Someone else called {taken}? Add a word to your name, like "{taken} Khala".
+            </T>
+            <BigButton label="How to get my link" kind="line" onPress={onNewPhone} height={52} />
+          </View>
+        ) : null}
         {error ? (
           <T color="#8A2942" size={14}>
             {error}

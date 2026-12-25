@@ -17,6 +17,8 @@ export interface Member {
   tint: number;
   /** False until this person has opened their invite. */
   joined: boolean;
+  /** End of a break this person took, so the family reads a quiet week as rest. Null or missing when not resting. */
+  restingUntil?: string | null;
 }
 
 /**
@@ -75,6 +77,15 @@ export interface Meal {
 }
 
 /** Rough share of the plate, in percent. */
+/** Where one food group sits on a photo: its center and size, in percent of the photo's width and height. */
+export interface Spot {
+  group: 'grain' | 'veg' | 'protein';
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
 export interface Parts {
   grain: number;
   veg: number;
@@ -85,6 +96,8 @@ export interface Parts {
 /** What food recognition thinks is in a photo. */
 export interface Guess {
   dish: string;
+  /** The dish name in the language the person reads, for their own plate screen. The family keeps `dish`. */
+  dish_local?: string;
   parts: Parts;
   /** Rough fists of grains, 0 to 4, or null when the photo was unclear. */
   amount: number | null;
@@ -103,6 +116,10 @@ export interface Guess {
   starch?: string | null;
   /** How much of it, in that starch's measure (handfuls, pieces or slices), in halves. Null when unsure. */
   starchAmount?: number | null;
+  /** Which parts of the read Mado is sure of. Missing from older servers. See src/guess.ts. */
+  sure?: { starch: boolean; amount: boolean; shares: boolean };
+  /** Rough areas of each food group on the photo, in percent of its width and height, to shade on it. */
+  spots?: Spot[];
 }
 
 /** A note from one family member to another: "You're doing great, Ammi!" */
@@ -126,21 +143,6 @@ export interface FamilyDish {
   name: string;
   /** Foods from the food database, with a share of 1 (a little), 2 (some) or 3 (a lot). */
   parts: { food: string; share: number }[];
-  date: string;
-}
-
-/** A family recipe, so it is not lost. */
-export interface Recipe {
-  id: string;
-  addedBy: string;
-  title: string;
-  /** Whose recipe it is: "Nani", "Ammi". */
-  from: string;
-  ingredients: string;
-  steps: string;
-  story?: string | null;
-  photo?: string | null;
-  voice?: string | null;
   date: string;
 }
 
@@ -169,6 +171,12 @@ export interface Family {
   costumes?: string[];
   /** Each looked-after person's place on their path, by member id. See src/starch.ts. */
   path?: Record<string, { level: number; step: number | null; since: string }>;
+  /** When the table was set: the free trial counts from here. */
+  createdAt?: string | null;
+  /** The plan is paid until this date. Only the store webhook sets it. See src/plan.ts. */
+  paidUntil?: string | null;
+  /** The family's random folder id, also the name the store knows the family by. Never the join code. */
+  folder?: string | null;
 }
 
 /** A real-life quest tick a photo can't show, like "we walked after dinner". */
@@ -189,6 +197,9 @@ export interface Session {
 export interface Photo {
   uri: string;
   base64: string | null;
+  /** Size in pixels, so shading can be placed on the photo exactly. */
+  width?: number;
+  height?: number;
 }
 
 /** A recorded voice note waiting to be sent. */
@@ -221,8 +232,6 @@ export type NewMeal = {
 /** Things the pilot measures that the meals table can't show on its own. */
 export type PilotEvent = 'open' | 'photo_guess' | 'photo_fixed' | 'help_opened';
 
-export type NewRecipe = Omit<Recipe, 'id' | 'addedBy' | 'date' | 'photo' | 'voice'> & { photo: Photo | null; voice: Voice | null };
-
 /** Everything the app needs from a server. Two versions exist: on this phone only, and Supabase. */
 export interface Backend {
   mode: 'local' | 'cloud';
@@ -234,20 +243,35 @@ export interface Backend {
   addPerson(code: string, name: string, role?: Role): Promise<Member>;
   /** Saves this phone's push address so the family can tell it when someone eats or comments. */
   savePushToken(code: string, meId: string, token: string | null): Promise<void>;
+  /** Everything this person shared, with no date limit, for "Download my data". */
+  exportMine(code: string, meId: string): Promise<{ meals: Meal[]; cheers: Cheer[]; ticks: Tick[] }>;
+  /** The email this sign-in is saved under, or null while it is a phone-only sign-in. */
+  accountEmail(): Promise<string | null>;
+  /**
+   * Saves an email to this sign-in. 'code-sent' when a 6-digit code went there to confirm it (the usual case);
+   * 'saved' when the project skips confirming emails and it is saved at once.
+   */
+  saveEmail(email: string): Promise<'code-sent' | 'saved'>;
+  /** Confirms the code from saveEmail. */
+  confirmEmail(email: string, code: string): Promise<void>;
+  /** On a new phone: sends a sign-in code to an email saved before. */
+  sendSignInCode(email: string): Promise<void>;
+  /** Signs in with that code and returns the newest table this person sits at. */
+  signInWithCode(email: string, code: string): Promise<Session | null>;
+  /** Starts (an end date) or ends (null) a break for this person's own seat. */
+  setResting(code: string, meId: string, until: string | null): Promise<void>;
   /** Asks the server to tell the rest of the family about a meal or a comment. Never throws. */
   notifyFamily(code: string, event: { kind: 'meal'; mealId: string } | { kind: 'comment'; cheerId: string }): Promise<void>;
-  load(code: string): Promise<{ family: Family; meals: Meal[]; cheers: Cheer[]; recipes: Recipe[]; ticks: Tick[]; dishes?: FamilyDish[] } | null>;
+  load(code: string): Promise<{ family: Family; meals: Meal[]; cheers: Cheer[]; ticks: Tick[]; dishes?: FamilyDish[] } | null>;
   setQuest(code: string, quest: string | null): Promise<void>;
   /** Adds a costume the family just earned. Safe to call twice. */
   addCostume(code: string, costume: string): Promise<void>;
   setTick(code: string, tick: Tick, on: boolean): Promise<void>;
   addMeal(code: string, meal: Meal, photo: Photo | null, voice: Voice | null): Promise<Meal>;
   /** Looks at a photo and guesses what is on the plate. Null when it cannot tell or is not available. */
-  recognize(photo: Photo, goalFood: string, party?: boolean): Promise<Guess | null>;
+  recognize(photo: Photo, goalFood: string, party?: boolean, lang?: string): Promise<Guess | null>;
   setHeart(mealId: string, memberId: string, on: boolean): Promise<void>;
   sendCheer(code: string, cheer: Cheer): Promise<void>;
-  addRecipe(code: string, recipe: Recipe, photo: Photo | null, voice: Voice | null): Promise<Recipe>;
-  deleteRecipe(code: string, recipeId: string): Promise<void>;
   /** Saves what goes into a dish the food database doesn't know, for the whole family. */
   addDish(code: string, dish: FamilyDish): Promise<void>;
   setGoal(code: string, goalFood: string, goalHandfuls: number): Promise<void>;

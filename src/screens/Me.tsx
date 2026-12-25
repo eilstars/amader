@@ -11,16 +11,18 @@ import { Face, Pill } from '../design';
 import { HomeDays } from './HomeDays';
 import { PILOT } from '../pilot';
 import { LANGS } from '../i18n';
+import { SaveSeatCard } from './SaveSeat';
 import { IDLE_MONTHS, PolicyLinks } from '../legal';
 import { FAST_KINDS, dayName, roleName, spacedCode } from '../words';
 
 const WEEK = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-export default function Me({ onClose, onCheckup, onTeach, onPerson, onWidget }: { onClose: () => void; onCheckup: () => void; onTeach: () => void; onPerson: (id: string) => void; onWidget: () => void }) {
+export default function Me({ onClose, onCheckup, onTeach, onPerson, onWidget, onPlan }: { onClose: () => void; onCheckup: () => void; onTeach: () => void; onPerson: (id: string) => void; onWidget: () => void; onPlan: () => void }) {
   const store = useStore();
   const insets = useSafeAreaInsets();
   const [confirming, setConfirming] = useState(false);
   const [deleteFailed, setDeleteFailed] = useState(false);
+  const [dataNote, setDataNote] = useState<string | null>(null);
   const [improveNote, setImproveNote] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [refused, setRefused] = useState(false);
@@ -29,7 +31,6 @@ export default function Me({ onClose, onCheckup, onTeach, onPerson, onWidget }: 
   const [addBusy, setAddBusy] = useState(false);
   const [addFailed, setAddFailed] = useState<string | null>(null);
   const [alertsRefused, setAlertsRefused] = useState(false);
-  const [medsRefused, setMedsRefused] = useState(false);
   const [rejoinNote, setRejoinNote] = useState<{ id: string; text: string } | null>(null);
   const { family, me, prefs } = store;
   if (!family || !me) return null;
@@ -72,6 +73,24 @@ export default function Me({ onClose, onCheckup, onTeach, onPerson, onWidget }: 
             onChange={(on) => store.setPrefs({ simple: on })}
           />
         </View>
+
+        {me.role !== 'parent' && !store.session?.demo ? (
+          <>
+            <Eyebrow>Your seat and plan</Eyebrow>
+            <View style={{ gap: 10 }}>
+              <SaveSeatCard />
+              <Pressable onPress={onPlan} accessibilityRole="button" style={[section, { flexDirection: 'row', alignItems: 'center', gap: 10 }]}>
+                <View style={{ flex: 1 }}>
+                  <T w="semibold">Family plan</T>
+                  <T size={14} color={C.muted}>
+                    {store.access.state === 'paid' ? `Active until ${store.access.until.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}` : store.access.state === 'trial' ? `Free trial, ${store.access.daysLeft} ${store.access.daysLeft === 1 ? 'day' : 'days'} left` : 'Free trial ended. Plates stay free.'}
+                  </T>
+                </View>
+                <Ionicons name="chevron-forward" size={20} color={C.leaf} />
+              </Pressable>
+            </View>
+          </>
+        ) : null}
 
         <Eyebrow>Our family</Eyebrow>
         <View style={section}>
@@ -285,7 +304,7 @@ export default function Me({ onClose, onCheckup, onTeach, onPerson, onWidget }: 
           <View style={{ height: 1, backgroundColor: '#EDF0EA', marginVertical: 4 }} />
           <T w="semibold">{store.onBreak ? `Resting until ${prefs.breakUntil ? dayName(new Date(prefs.breakUntil)) : 'later'}` : 'Take a break'}</T>
           <T size={14} color={C.muted}>
-            No meal reminders while you rest. Medicine reminders still come. The family streak waits for you.
+            No meal reminders while you rest. The family streak waits for you.
           </T>
           {store.onBreak ? (
             <Btn kind="ghost" label="End the break" onPress={() => store.takeBreak(null)} />
@@ -300,46 +319,6 @@ export default function Me({ onClose, onCheckup, onTeach, onPerson, onWidget }: 
 
         {PILOT ? null : (
           <>
-        <Eyebrow>Medicine with meals</Eyebrow>
-        <View style={section}>
-          <Toggle
-            title="Remind me to take medicine with meals"
-            help="Like a weekly pill box: a nudge at the meal and a box to tick. Only on this phone. Your family doesn't see it, and Amader never asks what you take."
-            on={prefs.meds.on}
-            onChange={async (on) => setMedsRefused(!(await store.setMeds({ on })) && on)}
-          />
-          {prefs.meds.on ? (
-            <>
-              <T size={14} color={C.muted}>
-                Which meals?
-              </T>
-              <Row gap={8} style={{ flexWrap: 'wrap' }}>
-                {(['breakfast', 'lunch', 'dinner'] as const).map((m) => (
-                  <Pill
-                    key={m}
-                    label={m === 'breakfast' ? 'Breakfast' : m === 'lunch' ? 'Lunch' : 'Dinner'}
-                    on={prefs.meds.slots.includes(m)}
-                    onPress={() => {
-                      const slots = prefs.meds.slots.includes(m) ? prefs.meds.slots.filter((x) => x !== m) : [...prefs.meds.slots, m];
-                      if (slots.length) store.setMeds({ slots });
-                    }}
-                  />
-                ))}
-              </Row>
-              {prefs.ramadan ? (
-                <T size={14} color={C.muted}>
-                  On fasting days, morning medicine moves to before dawn and evening medicine to break fast.
-                </T>
-              ) : null}
-            </>
-          ) : null}
-          {medsRefused ? (
-            <T size={14} color="#8A2942">
-              {Platform.OS === 'web' ? 'The weekly boxes work here. Nudges need the phone app.' : 'Notifications are off for Amader, so the nudge is off. The weekly boxes still work.'}
-            </T>
-          ) : null}
-        </View>
-
         <Eyebrow>Your main grain</Eyebrow>
         <View style={section}>
           <T size={14} color={C.muted}>
@@ -392,9 +371,23 @@ export default function Me({ onClose, onCheckup, onTeach, onPerson, onWidget }: 
         <View style={[section, { gap: 10 }]}>
           <Btn kind="ghost" icon="document-text-outline" label="Meal summary PDF for the doctor" onPress={onCheckup} />
           {PILOT ? null : <Btn kind="ghost" icon="hand-left-outline" label="Fix the plate: a quick game" onPress={onTeach} />}
+          <Btn
+            kind="ghost"
+            icon="download-outline"
+            label={dataNote ?? 'Download my data'}
+            onPress={async () => {
+              setDataNote('Getting it ready...');
+              try {
+                const how = await store.downloadMyData();
+                setDataNote(how === 'shared' ? 'Download my data' : 'Saved to your downloads');
+              } catch {
+                setDataNote("Couldn't reach the server. Try again");
+              }
+            }}
+          />
           {confirming ? (
             <View style={{ gap: 8 }}>
-              <T>{store.session?.demo ? 'Leave the sample family?' : 'This removes your meals, notes, recipes and photos for good. Your family will no longer see them.'}</T>
+              <T>{store.session?.demo ? 'Leave the sample family?' : 'This removes your meals, notes and photos for good. Your family will no longer see them.'}</T>
               {deleteFailed ? (
                 <T size={14} color="#8A2942">
                   We couldn't reach the server, so nothing was deleted. Check your connection and try again.

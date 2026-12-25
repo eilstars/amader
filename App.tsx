@@ -10,10 +10,13 @@ import { Btn, T } from './src/ui';
 import { cleanCode } from './src/words';
 import Welcome from './src/screens/Welcome';
 import Teach from './src/screens/Teach';
+import NewPhone from './src/screens/NewPhone';
+import EmailSignIn from './src/screens/EmailSignIn';
 import SetupFamily from './src/screens/SetupFamily';
 import Join from './src/screens/Join';
 import Main from './src/screens/Main';
 import Onboarding from './src/screens/Onboarding';
+import InviteStart from './src/screens/InviteStart';
 import Language from './src/screens/Language';
 
 function codeFromUrl(url: string | null): string | null {
@@ -33,12 +36,13 @@ function actionFromUrl(url: string | null): PendingAction | null {
   const quick = /^amader:\/\/quick\?h=(\d)$/.exec(url);
   if (quick) return { kind: 'quick', handfuls: Math.min(4, Math.max(0, Number(quick[1]))) };
   if (/^amader:\/\/add\b/.test(url)) return { kind: 'add' };
+  if (/^amader:\/\/report\b/.test(url)) return { kind: 'report' };
   return null;
 }
 
 function Root() {
   const store = useStore();
-  const [step, setStep] = useState<'welcome' | 'setup' | 'join' | 'teach'>('welcome');
+  const [step, setStep] = useState<'welcome' | 'setup' | 'join' | 'teach' | 'newphone' | 'signin'>('welcome');
   const [justJoined, setJustJoined] = useState(false);
   const [rejoin, setRejoin] = useState<{ token: string; state: 'waiting' | 'failed' } | null>(null);
 
@@ -132,7 +136,8 @@ function Root() {
   }
 
   if (store.session && store.family) {
-    if (!store.prefs.onboarded) return <Onboarding />;
+    // The person looked after answers three questions and lands on the camera. A caregiver's first job is the invite.
+    if (!store.prefs.onboarded) return store.me?.role === 'parent' ? <Onboarding /> : <InviteStart />;
     return <Main openCamera={justJoined} />;
   }
 
@@ -157,12 +162,18 @@ function Root() {
           setStep('welcome');
         }}
         onJoined={() => setJustJoined(true)}
+        onNewPhone={() => {
+          store.setPendingCode(null);
+          setStep('newphone');
+        }}
       />
     );
   }
   if (step === 'setup') return <SetupFamily onBack={() => setStep('welcome')} />;
   if (step === 'teach') return <Teach onClose={() => setStep('welcome')} />;
-  return <Welcome onSetup={() => setStep('setup')} onJoin={() => setStep('join')} onTeach={() => setStep('teach')} />;
+  if (step === 'newphone') return <NewPhone onBack={() => setStep('welcome')} onJoin={() => setStep('join')} onEmail={() => setStep('signin')} />;
+  if (step === 'signin') return <EmailSignIn onBack={() => setStep('newphone')} onNoSeat={() => setStep('newphone')} />;
+  return <Welcome onSetup={() => setStep('setup')} onJoin={() => setStep('join')} onTeach={() => setStep('teach')} onNewPhone={() => setStep('newphone')} />;
 }
 
 export default function App() {

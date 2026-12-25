@@ -430,11 +430,12 @@ export function Page({ title, sub, onBack, children, bg = C.rice, right, footer 
 }
 
 /** A row of seven day circles: filled when the person (or the family) shared that day. */
-export function DayDots({ values, size = 18, gap = 6, today = -1 }: { values: number[]; size?: number; gap?: number; today?: number }) {
+/** `dark` is for dots on a deep green card: done days turn white so they stand out. */
+export function DayDots({ values, size = 18, gap = 6, today = -1, dark }: { values: number[]; size?: number; gap?: number; today?: number; dark?: boolean }) {
   return (
     <View style={{ flexDirection: 'row', gap }}>
       {values.map((v, i) => (
-        <View key={i} style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: v >= 2 ? C.leaf : v === 1 ? C.lightGreen : 'transparent', borderWidth: v ? 0 : 2, borderColor: i === today ? C.leaf : K.line2 }} />
+        <View key={i} style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: v >= 2 ? (dark ? C.white : C.leaf) : v === 1 ? C.lightGreen : 'transparent', borderWidth: v ? 0 : 2, borderColor: dark ? 'rgba(255,255,255,0.35)' : i === today ? C.leaf : K.line2 }} />
       ))}
     </View>
   );
